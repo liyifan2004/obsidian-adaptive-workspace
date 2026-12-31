@@ -19,18 +19,18 @@
 
 ## Installation
 
-In Obsidian, open **Settings → Community plugins → Browse**, search for `Adaptive Workspace`, install and enable it.
+**Manual installation (available now):** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/liyifan2004/obsidian-adaptive-workspace/releases/latest), drop them into `.obsidian/plugins/adaptive-workspace/`, then reload Obsidian and enable the plugin in **Settings → Community plugins → Installed plugins**.
 
-Manual installation: download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/liyifan2004/obsidian-adaptive-workspace/releases/latest), drop them into `.obsidian/plugins/adaptive-workspace/`, then reload Obsidian.
+**Community plugin store (after listing):** once the plugin is listed, you can also open **Settings → Community plugins → Browse** and search for `Adaptive Workspace`.
 
-Requires Obsidian 1.7.2+ on desktop (Windows / macOS / Linux). Mobile is not supported.
+Requires Obsidian 1.13.0+ on desktop (Windows / macOS / Linux). Mobile is not supported.
 
 ## Important limitations
 
 These are the two that will bite you first — the full list is in the [user guide](docs/user-guide.md#limitations).
 
 - **It uses Obsidian internal APIs.** Enabling/disabling plugins and executing commands by id are not part of the public plugin API. Future Obsidian updates may change or remove these internals and break the plugin's actions. The Diagnostics view shows the current capability tier so breakage is visible, not silent.
-- **Managed plugin states are not restored.** When you disable or uninstall this plugin, the plugin states it produced stay as-is. Check *Diagnostics → Managed Plugins* and restore anything you need manually.
+- **Managed plugin states are not restored.** When you disable or uninstall this plugin, the plugin states it produced stay as-is. Check *Diagnostics → Managed Plugins* during the same Obsidian session (the list is not persisted across restarts) and restore anything you need manually.
 
 ## Documentation
 

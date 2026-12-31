@@ -1,6 +1,6 @@
 # CI for Obsidian Adaptive Workspace.
 #
-# The plugin has a real test suite (83 cases) and a lint setup, but until
+# The plugin has a real test suite and a lint setup, but until
 # this workflow existed the suite only ran inside the release workflow —
 # i.e. only when a version tag was pushed. Every other push went unchecked.
 #

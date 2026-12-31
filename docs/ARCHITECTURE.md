@@ -66,7 +66,7 @@ Window Width >= 1800          （数值比较，六个运算符）
 
 ```ts
 type Operator = "equals" | "notEquals" | "gt" | "gte" | "lt" | "lte";
-type ActionTrigger = "onEnter" | "onEvaluate";   // MVP 只实现 onEnter
+type ActionTrigger = "onEnter" | "onEvaluate";   // 见 ADR 0004 / 0008
 
 interface Condition { type: string; property: string; operator: Operator; value: string | number | boolean; }
 // State Action:  { type: "enablePlugin" | "disablePlugin", target: pluginId, persist?: boolean }
@@ -104,7 +104,7 @@ interface Rule {
 
 ## 9. 设置 UI
 
-- 主页：总开关、Run commands on startup、**Display Identity 列表**（每屏：Auto/Internal/External 下拉 + id/size/当前检测方式）、启发式横幅警告、规则列表（名称/摘要/优先级/启停/编辑/删除）、New Rule、Open Diagnostics、Evaluate now。
+- 主页：总开关、Run commands on startup、**Display Identity 列表**（每屏：Auto/Internal/External 下拉 + id/size/当前检测方式）、启发式横幅警告、规则列表（名称/摘要/优先级/启停/编辑/删除）、New rule、Open Diagnostics、Evaluate now。
 - Rule Editor（Modal）：名称、条件行（schema 驱动）、AND/OR、动作行（插件/命令选择器 + trigger）、priority、enabled、Save/Cancel、删除二次确认（写明对象与后果）。
 
 ## 10. Diagnostics（MVP 一等组成部分）

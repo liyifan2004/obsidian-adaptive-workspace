@@ -25,4 +25,4 @@ Command 动作只在**规则进入边沿**执行一次：该规则从"上一轮�
 
 - 好：Toggle 命令安全；重复 evaluate 零副作用。
 - 坏："每次匹配都执行"的需求（如定时刷新类命令）暂不支持——模型里预留 `trigger: "onEnter" | "onEvaluate"`，MVP 只实现 onEnter。
-- 跟进：真实用户反馈后再决定是否开放 onEvaluate。
+- 跟进：`onEvaluate` 已由 ADR 0008 实现（含 2 秒限流与尾随执行）。

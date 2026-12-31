@@ -22,4 +22,4 @@ Enable/Disable Plugin 可以表达为"期望状态"并 diff，但 Execute Comman
 
 - 好：执行次数最小化；冲突可解释（Diagnostics 记录 winner 与 overridden 规则）。
 - 坏：Event Action 无法去重到"最终结果"级别（两条规则同一命令 → 按 commandId 去重，取高优先级规则）。
-- 跟进：`onEvaluate` 触发模式暂不实现，模型字段已预留。
+- 跟进：`onEvaluate` 已由 ADR 0008 实现（含 2 秒限流与尾随执行）。

@@ -1,5 +1,5 @@
 import { ItemView, Setting, type WorkspaceLeaf } from "obsidian";
-import { VIEW_TYPE_DIAGNOSTICS } from "../config";
+import { DIAGNOSTICS_RENDER_DEBOUNCE_MS, VIEW_TYPE_DIAGNOSTICS } from "../config";
 import type { ApiProbe, CapabilityTier, EnvironmentState } from "../types/environment";
 import type { PluginDesireInfo, RuleMatchInfo } from "../core/rule-engine";
 import type { EvaluateRecord, ManagedPluginRecord } from "../core/state-manager";
@@ -32,6 +32,10 @@ function bool(v: boolean): string {
 }
 
 export class DiagnosticsView extends ItemView {
+  private renderTimer: number | null = null;
+  /** An evaluation finished while the panel was hidden — render when it is shown again. */
+  private dirty = false;
+
   constructor(
     leaf: WorkspaceLeaf,
     private readonly host: DiagnosticsHost,
@@ -52,12 +56,46 @@ export class DiagnosticsView extends ItemView {
   }
 
   override async onOpen(): Promise<void> {
+    // When the panel sits in a background sidebar tab, isShown() is false and
+    // requestRender() only flags it dirty. Re-render once the tab is revealed.
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", () => {
+        if (this.dirty) this.requestRender();
+      }),
+    );
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        if (this.dirty) this.requestRender();
+      }),
+    );
     this.render();
   }
 
+  /**
+   * Called after every evaluation. Coalesces bursts into one render, skips
+   * hidden panels, and keeps the reader's scroll position.
+   */
+  requestRender(): void {
+    if (this.contentEl.isConnected === false || !this.contentEl.isShown()) {
+      this.dirty = true;
+      return;
+    }
+    if (this.renderTimer !== null) return;
+    this.renderTimer = window.setTimeout(() => {
+      this.renderTimer = null;
+      this.render();
+    }, DIAGNOSTICS_RENDER_DEBOUNCE_MS);
+  }
+
   render(): void {
+    if (this.renderTimer !== null) {
+      window.clearTimeout(this.renderTimer);
+      this.renderTimer = null;
+    }
     const el = this.contentEl;
+    const scrollTop = el.scrollTop;
     el.empty();
+    this.dirty = false;
     const snap = this.host.getSnapshot();
 
     new Setting(el).addButton((b) =>
@@ -172,12 +210,16 @@ export class DiagnosticsView extends ItemView {
     const log = snap.evaluateLog.slice(-8).reverse();
     if (log.length === 0) row(el, "Log", "no evaluations yet");
     for (const entry of log) {
+      const warningCount = entry.warnings.length;
       const summary =
         `matched: ${entry.matchedRuleIds.length} · actions: ${entry.pluginActions.length + entry.commandActions.length}` +
-        (entry.errors.length > 0 ? ` · errors: ${entry.errors.length}` : "");
-      row(el, new Date(entry.time).toLocaleTimeString(), summary, entry.errors.length ? "aw-error" : undefined);
+        (entry.errors.length > 0 ? ` · errors: ${entry.errors.length}` : "") +
+        (warningCount > 0 ? ` · warnings: ${warningCount}` : "");
+      const rowClass = entry.errors.length > 0 ? "aw-error" : warningCount > 0 ? "aw-warn" : undefined;
+      row(el, new Date(entry.time).toLocaleTimeString(), summary, rowClass);
       for (const a of entry.pluginActions) row(el, "  action", a);
       for (const a of entry.commandActions) row(el, "  command", a);
+      for (const warning of entry.warnings) row(el, "  warning", warning, "aw-warn");
     }
 
     /* ---- Plugin log ---- */
@@ -191,9 +233,15 @@ export class DiagnosticsView extends ItemView {
         entry.level === "error" ? "aw-error" : entry.level === "warn" ? "aw-warn" : undefined,
       );
     }
+
+    el.scrollTop = scrollTop;
   }
 
   override async onClose(): Promise<void> {
+    if (this.renderTimer !== null) {
+      window.clearTimeout(this.renderTimer);
+      this.renderTimer = null;
+    }
     this.contentEl.empty();
   }
 }

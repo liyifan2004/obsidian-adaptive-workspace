@@ -22,6 +22,13 @@ export const PLUGIN_LOG_SIZE = 200;
 export const VIEW_TYPE_DIAGNOSTICS = "adaptive-workspace-diagnostics";
 
 /**
+ * Coalesce re-renders of the diagnostics panel. Evaluations are already
+ * debounced, but bursts (drag + discrete events) must not rebuild the DOM
+ * several times in a row.
+ */
+export const DIAGNOSTICS_RENDER_DEBOUNCE_MS = 150;
+
+/**
  * A window is considered "spanning" when the second-largest display
  * intersection exceeds this fraction of the window area.
  */
