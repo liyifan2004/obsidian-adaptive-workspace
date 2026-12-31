@@ -53,7 +53,7 @@ export class RuleEditorModal extends Modal {
     super.onOpen();
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h2", { text: "Edit rule" });
+    this.titleEl.setText("Edit rule");
 
     new Setting(contentEl).setName("Rule name").addText((t) => {
       t.setValue(this.draft.name).onChange((v) => {
@@ -72,29 +72,33 @@ export class RuleEditorModal extends Modal {
         });
       });
 
-    contentEl.createEl("h3", { text: "Conditions" });
+    new Setting(contentEl)
+      .setName("Conditions")
+      .setHeading()
+      .addButton((b) =>
+        b.setButtonText("Add condition").onClick(() => {
+          const def = this.host.conditionRegistry.all()[0];
+          if (!def) return;
+          const prop = def.properties[0];
+          if (!prop) return;
+          this.draft.conditions.push(defaultCondition(def.type, prop));
+          this.renderConditions();
+        }),
+      );
     this.conditionsEl = contentEl.createDiv({ cls: "aw-rows" });
-    new Setting(contentEl).addButton((b) =>
-      b.setButtonText("Add condition").onClick(() => {
-        const def = this.host.conditionRegistry.all()[0];
-        if (!def) return;
-        const prop = def.properties[0];
-        if (!prop) return;
-        this.draft.conditions.push(defaultCondition(def.type, prop));
-        this.renderConditions();
-      }),
-    );
 
-    contentEl.createEl("h3", { text: "Actions" });
+    new Setting(contentEl)
+      .setName("Actions")
+      .setHeading()
+      .addButton((b) =>
+        b.setButtonText("Add action").onClick(() => {
+          const def = this.host.actionRegistry.all()[0];
+          if (!def) return;
+          this.draft.actions.push({ type: def.type, target: "" });
+          this.renderActions();
+        }),
+      );
     this.actionsEl = contentEl.createDiv({ cls: "aw-rows" });
-    new Setting(contentEl).addButton((b) =>
-      b.setButtonText("Add action").onClick(() => {
-        const def = this.host.actionRegistry.all()[0];
-        if (!def) return;
-        this.draft.actions.push({ type: def.type, target: "" });
-        this.renderActions();
-      }),
-    );
 
     new Setting(contentEl).setName("Priority").setDesc("Higher wins when rules conflict.").addText((t) => {
       t.inputEl.type = "number";
@@ -111,6 +115,8 @@ export class RuleEditorModal extends Modal {
     });
 
     this.errorEl = contentEl.createDiv({ cls: "aw-error" });
+    this.errorEl.setAttribute("role", "alert");
+    this.errorEl.setAttribute("aria-live", "polite");
 
     new Setting(contentEl)
       .addButton((b) =>
@@ -358,6 +364,9 @@ export class RuleEditorModal extends Modal {
     this.errorEl.empty();
     if (errors.length > 0) {
       for (const e of errors) this.errorEl.createDiv({ text: e });
+      if (typeof this.errorEl.scrollIntoView === "function") {
+        this.errorEl.scrollIntoView({ block: "nearest" });
+      }
       return false;
     }
     return true;

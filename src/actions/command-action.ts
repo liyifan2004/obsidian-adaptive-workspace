@@ -10,7 +10,7 @@ export function isLikelyToggleCommand(id: string, name: string): boolean {
 
 export const executeCommandActionDef: ActionDef = {
   type: "executeCommand",
-  label: "Execute Command",
+  label: "Execute command",
   category: "event",
   targetKind: "command",
   eventEffect(action: Action) {

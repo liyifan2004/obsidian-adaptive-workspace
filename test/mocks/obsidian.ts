@@ -50,20 +50,36 @@ export function makeStubElement(): HTMLElement {
   const el: Record<string, unknown> = {
     setAttribute: () => undefined,
     getAttribute: () => null,
-    addClass: () => undefined,
-    removeClass: () => undefined,
+    addClass: (...classes: string[]) => {
+      for (const c of classes) {
+        const list = el.__classes as string[];
+        if (!list.includes(c)) list.push(c);
+      }
+    },
+    removeClass: (...classes: string[]) => {
+      const list = el.__classes as string[];
+      for (const c of classes) {
+        const index = list.indexOf(c);
+        if (index >= 0) list.splice(index, 1);
+      }
+    },
     toggleClass: () => undefined,
-    hasClass: () => false,
+    hasClass: (c: string) => (el.__classes as string[]).includes(c),
     setText: () => undefined,
     appendChild: () => el,
     remove: () => undefined,
     detach: () => undefined,
+    scrollTop: 0,
+    isConnected: true,
+    isShown: () => true,
     empty: () => {
       // 清空自己：子节点一并失效（模拟真实 DOM 的 empty() 语义）
       for (const child of el.__children as unknown[]) {
         (child as { __detached?: boolean }).__detached = true;
       }
       (el.__children as unknown[]).length = 0;
+      // 重建内容后滚动位置归零（真实容器替换全部子节点时的行为）。
+      (el as Record<string, unknown>).scrollTop = 0;
       // 记下「这个容器被清空过」—— Setting 用它来发现
       // 「标题行的 infoEl 被清掉 → 标题从页面上消失」这类缺陷。
       (el as unknown as { __emptied?: boolean }).__emptied = true;
@@ -80,6 +96,8 @@ export function makeStubElement(): HTMLElement {
     },
     /** 子节点列表（测试用来判断某容器是否已被清空） */
     __children: [] as unknown[],
+    /** 已挂到本元素上的 CSS 类名（addClass / removeClass 会真的改它）。 */
+    __classes: [] as string[],
     /** 是否已被 empty() 脱离 */
     __detached: false,
     /**
@@ -120,6 +138,9 @@ export class App {}
 export class Plugin {}
 
 export class Notice {
+  messageEl: HTMLElement = makeStubElement();
+  noticeEl: HTMLElement = this.messageEl;
+  containerEl: HTMLElement = makeStubElement();
   constructor(
     public message: string | DocumentFragment,
     public timeout?: number,
@@ -138,6 +159,8 @@ export class Modal {
   titleEl: HTMLElement = makeStubElement();
   modalEl: HTMLElement = makeStubElement();
   scope = {};
+  title = "";
+  content = "";
 
   constructor(public app: App) {}
 
@@ -149,6 +172,16 @@ export class Modal {
     /* noop */
   }
 
+  setTitle(title: string): this {
+    this.title = title;
+    return this;
+  }
+
+  setContent(content: string): this {
+    this.content = content;
+    return this;
+  }
+
   onOpen(): void {
     /* noop */
   }
@@ -156,6 +189,61 @@ export class Modal {
   onClose(): void {
     /* noop */
   }
+}
+
+/** 官方 1.13+ 确认弹窗的最小测试桩。 */
+export class ConfirmationModal extends Modal {
+  buttonContainerEl: HTMLElement = makeStubElement();
+  buttons: Array<{ text: string; destructive: boolean; cta: boolean }> = [];
+  cancelText: string | null = null;
+
+  addClass(_cls: string): this {
+    return this;
+  }
+
+  addCheckbox(_label: string, _cb: (value: boolean) => unknown): this {
+    return this;
+  }
+
+  addButton(cb: (btn: ConfirmationButton) => unknown): this {
+    const state = { text: "", destructive: false, cta: false };
+    const btn: ConfirmationButton = {
+      setButtonText: (text: string) => {
+        state.text = text;
+        return btn;
+      },
+      setDestructive: () => {
+        state.destructive = true;
+        return btn;
+      },
+      setCta: () => {
+        state.cta = true;
+        return btn;
+      },
+      setInitialFocus: () => btn,
+      setSecondary: () => btn,
+      setCancel: () => btn,
+      onClick: () => btn,
+    };
+    cb(btn);
+    this.buttons.push(state);
+    return this;
+  }
+
+  addCancelButton(text = "Cancel"): this {
+    this.cancelText = text;
+    return this;
+  }
+}
+
+export interface ConfirmationButton {
+  setButtonText(text: string): ConfirmationButton;
+  setDestructive(): ConfirmationButton;
+  setCta(): ConfirmationButton;
+  setInitialFocus(): ConfirmationButton;
+  setSecondary(): ConfirmationButton;
+  setCancel(): ConfirmationButton;
+  onClick(handler: () => unknown): ConfirmationButton;
 }
 
 export class SuggestModal<T> extends Modal {
@@ -192,8 +280,13 @@ export class SuggestModal<T> extends Modal {
 export class ItemView {
   containerEl: HTMLElement = makeStubElement();
   contentEl: HTMLElement = makeStubElement();
+  app = { workspace: { on: () => ({}) } };
 
   constructor(public leaf: unknown) {}
+
+  registerEvent(_eventRef: unknown): void {
+    /* noop */
+  }
 
   getViewType(): string {
     return "";
@@ -223,6 +316,12 @@ export class Setting {
   controlEl: HTMLElement = makeStubElement();
   /** infoEl —— 名称与描述的容器。自定义块清它来去掉默认文案。 */
   infoEl: HTMLElement = makeStubElement();
+  /** nameEl —— 名字所在的元素（徽标会挂在它下面）。 */
+  nameEl: HTMLElement = makeStubElement();
+  /** descEl —— 描述所在的元素。 */
+  descEl: HTMLElement = makeStubElement();
+  /** errorEl —— 1.13+ 的行内校验错误元素。 */
+  errorEl: HTMLElement | null = null;
   /** settingEl —— 整行的容器。 */
   settingEl: HTMLElement = makeStubElement();
   /**
@@ -253,9 +352,7 @@ export class Setting {
     // infoEl 里再挂 nameEl / descEl —— 与真实 Obsidian 一致。
     const infoChildren = (this.infoEl as unknown as { __children?: unknown[] }).__children;
     if (infoChildren) {
-      const nameEl = makeStubElement();
-      const descEl = makeStubElement();
-      infoChildren.push(nameEl, descEl);
+      infoChildren.push(this.nameEl, this.descEl);
     }
     // 整行挂到传入的父容器上（真实 Obsidian 的行为）。
     // 不挂的话，父容器上看不到这一行 ——
@@ -283,6 +380,11 @@ export class Setting {
   }
 
   setTooltip(): this {
+    return this;
+  }
+
+  setErrorMessage(message: string | null): this {
+    this.errorEl = message ? makeStubElement() : null;
     return this;
   }
 
@@ -353,6 +455,7 @@ export class Setting {
     const extra: ExtraButtonComponent = {
       setIcon: () => extra,
       setTooltip: () => extra,
+      setDisabled: () => extra,
       onClick: () => extra,
       extraSettingsEl: makeStubElement(),
     };
@@ -391,6 +494,7 @@ export interface DropdownComponent {
 export interface ExtraButtonComponent {
   setIcon(icon: string): ExtraButtonComponent;
   setTooltip(tooltip: string): ExtraButtonComponent;
+  setDisabled(disabled?: boolean): ExtraButtonComponent;
   onClick(fn: () => unknown): ExtraButtonComponent;
   extraSettingsEl: HTMLElement;
 }

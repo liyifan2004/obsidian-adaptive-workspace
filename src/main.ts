@@ -16,7 +16,12 @@ import { InternalApi } from "./core/internal-api";
 import { EnvironmentDetector } from "./core/environment-detector";
 import { ActionExecutor } from "./core/action-executor";
 import { StateManager } from "./core/state-manager";
-import { evaluateRules, type EvaluationResult, type PluginDesireInfo } from "./core/rule-engine";
+import {
+  evaluateRules,
+  type EvaluationResult,
+  type PluginDesireInfo,
+  type RuleMatchInfo,
+} from "./core/rule-engine";
 import { ConditionRegistry } from "./conditions/condition-registry";
 import { displayConditionDef } from "./conditions/display-condition";
 import { windowConditionDef } from "./conditions/window-condition";
@@ -148,12 +153,14 @@ export default class AdaptiveWorkspacePlugin
    * UI handlers, but it must be visible (Diagnostics log + notice) instead of
    * failing silently (CHANGELOG_DEV O-05).
    */
-  async saveSettings(): Promise<void> {
+  async saveSettings(): Promise<boolean> {
     try {
       await this.saveData(toPersisted(this.pluginSettings));
+      return true;
     } catch (e) {
       this.log.error("Failed to save settings", String(e));
-      new Notice("Failed to save settings — see the diagnostics log");
+      new Notice("Failed to save settings — changes were reverted. See the diagnostics log.");
+      return false;
     }
   }
 
@@ -190,6 +197,7 @@ export default class AdaptiveWorkspacePlugin
       // Refresh once per pass, after the final state is known. Runs even when
       // evaluation is disabled so Diagnostics still shows a fresh snapshot.
       this.refreshDiagnostics();
+      this.settingsTab?.notifyEvaluation();
     } catch (e) {
       this.log.error("Evaluation failed", String(e));
     } finally {
@@ -218,13 +226,19 @@ export default class AdaptiveWorkspacePlugin
 
   openRuleEditor(rule: Rule): void {
     new RuleEditorModal(this.app, this, rule, (saved) => {
+      const previousRules = [...this.pluginSettings.rules];
       const index = this.pluginSettings.rules.findIndex((r) => r.id === saved.id);
       if (index >= 0) {
         this.pluginSettings.rules[index] = saved;
       } else {
         this.pluginSettings.rules.push(saved);
       }
-      void this.saveSettings().then(() => {
+      void this.saveSettings().then((ok) => {
+        if (!ok) {
+          this.pluginSettings.rules = previousRules;
+          this.refreshSettingsTab();
+          return;
+        }
         this.refreshSettingsTab();
         this.runEvaluateNow();
       });
@@ -233,6 +247,27 @@ export default class AdaptiveWorkspacePlugin
 
   refreshSettingsTab(): void {
     this.settingsTab?.refresh();
+  }
+
+  getRuleMatches(): readonly RuleMatchInfo[] {
+    return this.lastResult?.ruleMatches ?? [];
+  }
+
+  getEvaluationWarnings(): readonly string[] {
+    return this.lastResult?.warnings ?? [];
+  }
+
+  getEnvironmentSummary(): string | null {
+    const state = this.lastState;
+    if (!state) return null;
+    const display = state.display;
+    const unverified =
+      display.detectionMethod === "heuristic-primary" || display.detectionMethod === "unresolved";
+    const displayText =
+      display.id === -1
+        ? "no display"
+        : `${display.label} · ${display.identity}${unverified ? " (unverified)" : ""}`;
+    return `${displayText} · Window: ${state.window.state}`;
   }
 
   /* ---------------- UI host: diagnostics ---------------- */
@@ -270,7 +305,7 @@ export default class AdaptiveWorkspacePlugin
   private refreshDiagnostics(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_DIAGNOSTICS)) {
       const view = leaf.view;
-      if (view instanceof DiagnosticsView) view.render();
+      if (view instanceof DiagnosticsView) view.requestRender();
     }
   }
 
@@ -280,7 +315,9 @@ export default class AdaptiveWorkspacePlugin
     const activeFile = this.app.workspace.getActiveFile();
     return {
       vault: this.app.vault.getName(),
-      theme: document.body.classList.contains("theme-dark") ? "dark" : "light",
+      theme: this.app.workspace.containerEl.ownerDocument.body.classList.contains("theme-dark")
+        ? "dark"
+        : "light",
       activeFile: activeFile ? activeFile.path : null,
     };
   }

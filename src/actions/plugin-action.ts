@@ -3,7 +3,7 @@ import type { ActionDef } from "./action-registry";
 
 export const enablePluginActionDef: ActionDef = {
   type: "enablePlugin",
-  label: "Enable Plugin",
+  label: "Enable plugin",
   category: "state",
   targetKind: "plugin",
   stateEffect(action: Action) {
@@ -16,7 +16,7 @@ export const enablePluginActionDef: ActionDef = {
 
 export const disablePluginActionDef: ActionDef = {
   type: "disablePlugin",
-  label: "Disable Plugin",
+  label: "Disable plugin",
   category: "state",
   targetKind: "plugin",
   stateEffect(action: Action) {

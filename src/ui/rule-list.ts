@@ -1,4 +1,4 @@
-import { Modal, Setting, type App } from "obsidian";
+import { ConfirmationModal, Setting, type App } from "obsidian";
 import type { Rule } from "../types/rule";
 import type { ConditionRegistry } from "../conditions/condition-registry";
 import type { ActionRegistry } from "../actions/action-registry";
@@ -10,32 +10,11 @@ export interface RuleListCallbacks {
   onToggle(rule: Rule, enabled: boolean): void;
   onDelete(rule: Rule): void;
   onMove(rule: Rule, direction: MoveDirection): void;
-}
-
-class ConfirmDeleteModal extends Modal {
-  constructor(
-    app: App,
-    private readonly message: string,
-    private readonly onConfirm: () => void,
-  ) {
-    super(app);
-  }
-
-  override onOpen(): void {
-    this.contentEl.createEl("p", { text: this.message });
-    new Setting(this.contentEl)
-      .addButton((b) =>
-        b.setButtonText("Cancel").onClick(() => {
-          this.close();
-        }),
-      )
-      .addButton((b) =>
-        b.setButtonText("Delete").onClick(() => {
-          this.close();
-          this.onConfirm();
-        }),
-      );
-  }
+  /**
+   * Current match state of a rule: true / false once the rule has been
+   * evaluated, null when unknown (e.g. the plugin is disabled).
+   */
+  matched(ruleId: string): boolean | null;
 }
 
 function operatorLabel(op: Operator): string {
@@ -99,6 +78,20 @@ export function renderRuleList(
   const sorted = [...rules].sort((a, b) => b.priority - a.priority);
   sorted.forEach((rule, index) => {
     const setting = new Setting(container).setName(rule.name).setDesc(summarizeRule(rule, conditions, actions));
+
+    setting.nameEl.createSpan({
+      text: `P${rule.priority}`,
+      cls: "aw-badge aw-badge-priority",
+    });
+    if (callbacks.matched(rule.id) === true) {
+      setting.settingEl.addClass("aw-rule-matched");
+      setting.nameEl.createSpan({
+        text: "Active",
+        cls: "aw-badge aw-badge-active",
+      });
+      setting.setTooltip("Matches the current environment.");
+    }
+
     setting.addToggle((t) => {
       t.setValue(rule.enabled).onChange((v) => callbacks.onToggle(rule, v));
     });
@@ -121,13 +114,24 @@ export function renderRuleList(
       b.setIcon("trash");
       b.setTooltip("Delete rule");
       b.onClick(() => {
-        new ConfirmDeleteModal(
-          app,
-          `Delete rule "${rule.name}"? ` +
-            `Its ${rule.conditions.length} condition(s) and ` +
-            `${rule.actions.length} action(s) will be removed permanently. This cannot be undone.`,
-          () => callbacks.onDelete(rule),
-        ).open();
+        new ConfirmationModal(app)
+          .setTitle("Delete rule")
+          .setContent(
+            `Delete rule "${rule.name}"? ` +
+              `Its ${rule.conditions.length} condition(s) and ` +
+              `${rule.actions.length} action(s) will be removed. You can undo this right after.`,
+          )
+          .addButton((btn) =>
+            btn
+              .setButtonText("Delete")
+              .setDestructive()
+              .setCta()
+              .onClick(() => {
+                callbacks.onDelete(rule);
+              }),
+          )
+          .addCancelButton("Cancel")
+          .open();
       });
     });
   });

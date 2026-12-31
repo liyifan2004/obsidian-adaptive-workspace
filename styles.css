@@ -23,9 +23,45 @@
   color: var(--text-normal);
 }
 
+/* Rule list badges */
+.aw-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.aw-badge-active {
+  color: var(--text-success);
+  border: 1px solid var(--text-success);
+}
+
+.aw-badge-priority {
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.aw-rule-matched {
+  border-left: 2px solid var(--text-success);
+  padding-left: 8px;
+}
+
+.aw-env-summary {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin: 4px 0 8px;
+}
+
+.aw-undo {
+  margin-left: 8px;
+}
+
 /* Rule editor modal */
 .aw-rule-editor {
-  min-width: 640px;
+  min-width: min(640px, 92vw);
+  max-width: 92vw;
 }
 
 .aw-rows .aw-row {
@@ -56,6 +92,11 @@
 .aw-diag-value {
   color: var(--text-muted);
   overflow-wrap: break-word;
+}
+
+.aw-ok .aw-diag-value {
+  color: var(--text-success);
+  font-weight: 600;
 }
 
 .aw-warn .aw-diag-value,
