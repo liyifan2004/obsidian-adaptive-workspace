@@ -344,6 +344,35 @@ describe("声明式控件的读写", () => {
 });
 
 describe("规则区可见性", () => {
+  it("自定义块占满整行（不画进 controlEl），且聚合警告位于规则列表之前", () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS, rules: [makeRule()] });
+    host.warnings = [
+      'Conflict on plugin "obsidian-git": "Rule B" wants OFF, but "Rule A" (priority 10) wins',
+    ];
+    const tab = makeTab(host);
+    const rulesItem = flattenDefinitions(tab.getSettingDefinitions()).find((i) => i.name === "Rules");
+    const setting = new Setting(makeStubElement());
+    rulesItem?.render?.(setting);
+
+    const settingEl = setting.settingEl as unknown as {
+      __classes: string[];
+      __children: Array<{ __created?: Array<{ cls: string }>; __children?: unknown[] }>;
+    };
+    expect(settingEl.__classes).toContain("aw-block-setting");
+    expect((setting.controlEl as unknown as { __children: unknown[] }).__children).toHaveLength(0);
+
+    const block = settingEl.__children.find((c) => c.__created?.[0]?.cls === "aw-block");
+    expect(block).toBeDefined();
+    const childClasses = (block?.__children ?? []).map(
+      (c) => (c as { __created?: Array<{ cls: string }> }).__created?.[0]?.cls ?? "",
+    );
+    const calloutIndex = childClasses.indexOf("aw-callout");
+    const listIndex = childClasses.indexOf("aw-rule-list");
+    expect(calloutIndex).toBeGreaterThan(-1);
+    expect(listIndex).toBeGreaterThan(calloutIndex);
+    expect(childClasses.indexOf("aw-env-summary")).toBeLessThan(calloutIndex);
+  });
+
   it("显示当前环境摘要", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);

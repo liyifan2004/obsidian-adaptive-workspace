@@ -71,6 +71,19 @@ const DETECTION_LABEL: Record<DisplayDetectionMethod, string> = {
 export class AdaptiveSettingTab extends PluginSettingTab {
   private lastEvaluationSignature: string | null = null;
 
+  /**
+   * 把声明式定义里的自定义内容做成占满整行的块。
+   *
+   * Obsidian 的 Setting 行是 `settingEl > (infoEl, controlEl)` 的横排布局，
+   * 直接往 `controlEl` 里画内容会被挤在右侧的窄列里（实测约 82px）。
+   * 这里让设置行退化为块级容器（隐藏 info/control，见 styles.css 的
+   * `.aw-block-setting`），再把内容画到整行宽的 `.aw-block` 里。
+   */
+  private createBlock(setting: Setting): HTMLElement {
+    setting.settingEl.addClass("aw-block-setting");
+    return setting.settingEl.createDiv({ cls: "aw-block" });
+  }
+
   constructor(
     app: App,
     plugin: Plugin,
@@ -98,12 +111,8 @@ export class AdaptiveSettingTab extends PluginSettingTab {
         desc: "Automatically adapt your Obsidian workspace based on your display, window, and environment.",
         searchable: false,
         render: (setting: Setting) => {
-          // **只清 infoEl，不清 settingEl**：
-          // Obsidian 的 Setting 结构是 `settingEl > (infoEl, controlEl)`，
-          // empty() 整个 settingEl 会把 controlEl 一起清掉（它已被移出 DOM），
-          // 之后往 controlEl 画的内容不会出现在页面上。
-          setting.infoEl.empty();
-          setting.controlEl.createEl("p", {
+          const block = this.createBlock(setting);
+          block.createEl("p", {
             text: "Automatically adapt your Obsidian workspace based on your display, window, and environment.",
             cls: "aw-desc",
           });
@@ -155,9 +164,8 @@ export class AdaptiveSettingTab extends PluginSettingTab {
             desc: "Tell Adaptive Workspace which display is your laptop screen.",
             searchable: false,
             render: (setting: Setting) => {
-              // **只清 infoEl，不清 settingEl**（与开场说明块同一约定）。
-              setting.infoEl.empty();
-              this.renderDisplaySection(setting.controlEl, this.host.pluginSettings);
+              const block = this.createBlock(setting);
+              this.renderDisplaySection(block, this.host.pluginSettings);
             },
           },
         ],
@@ -171,8 +179,8 @@ export class AdaptiveSettingTab extends PluginSettingTab {
             desc: "Rules are evaluated whenever the environment changes.",
             searchable: false,
             render: (setting: Setting) => {
-              setting.infoEl.empty();
-              this.renderRuleSection(setting.controlEl, this.host.pluginSettings);
+              const block = this.createBlock(setting);
+              this.renderRuleSection(block, this.host.pluginSettings);
             },
           },
         ],

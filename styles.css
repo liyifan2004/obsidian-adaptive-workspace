@@ -1,5 +1,21 @@
 /* Adaptive Workspace — minimal, native-looking styles. */
 
+/* Settings: custom blocks in declarative definitions take the full row width. */
+.setting-item.aw-block-setting {
+  display: block;
+}
+
+.setting-item.aw-block-setting > .setting-item-info,
+.setting-item.aw-block-setting > .setting-item-control {
+  display: none;
+}
+
+.aw-block {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
 .aw-desc {
   color: var(--text-muted);
 }
@@ -34,7 +50,7 @@
 }
 
 .aw-badge-active {
-  color: var(--text-success);
+  color: var(--text-normal);
   border: 1px solid var(--text-success);
 }
 
@@ -64,20 +80,32 @@
   max-width: 92vw;
 }
 
+.aw-rule-name-input {
+  width: 320px;
+  max-width: 100%;
+}
+
 .aw-rows .aw-row {
   padding: 2px 0;
 }
 
 .aw-error {
-  color: var(--text-error);
+  color: var(--text-normal);
   font-size: var(--font-ui-small);
   padding: 4px 0;
+}
+
+.aw-error:not(:empty) {
+  border-left: 2px solid var(--text-error);
+  padding-left: 8px;
 }
 
 /* Diagnostics */
 .aw-diag-row {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
   padding: 3px 0;
   border-bottom: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
@@ -85,22 +113,35 @@
 
 .aw-diag-label {
   font-weight: 600;
-  min-width: 180px;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .aw-diag-value {
   color: var(--text-muted);
-  overflow-wrap: break-word;
+  flex: 1 1 8ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.aw-ok {
+  border-left: 2px solid var(--text-success);
+  padding-left: 6px;
 }
 
 .aw-ok .aw-diag-value {
-  color: var(--text-success);
+  color: var(--text-normal);
   font-weight: 600;
 }
 
 .aw-warn .aw-diag-value,
 .aw-diag-row.aw-warn .aw-diag-value {
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.aw-diag-row.aw-error .aw-diag-value {
   color: var(--text-normal);
   font-weight: 600;
 }

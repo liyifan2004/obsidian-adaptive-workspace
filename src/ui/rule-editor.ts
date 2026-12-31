@@ -56,8 +56,11 @@ export class RuleEditorModal extends Modal {
     this.titleEl.setText("Edit rule");
 
     new Setting(contentEl).setName("Rule name").addText((t) => {
+      t.inputEl.addClass("aw-rule-name-input");
+      t.inputEl.title = this.draft.name;
       t.setValue(this.draft.name).onChange((v) => {
         this.draft.name = v;
+        t.inputEl.title = v;
       });
     });
 
