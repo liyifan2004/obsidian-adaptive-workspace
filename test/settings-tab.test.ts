@@ -373,6 +373,30 @@ describe("规则区可见性", () => {
     expect(childClasses.indexOf("aw-env-summary")).toBeLessThan(calloutIndex);
   });
 
+  it("同一 Setting 重复 render（update）不会重复追加 .aw-block", () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS });
+    const tab = makeTab(host);
+    const item = flattenDefinitions(tab.getSettingDefinitions()).find(
+      (i) => i.name === "Display identity",
+    );
+    const setting = new Setting(makeStubElement());
+    item?.render?.(setting);
+    item?.render?.(setting);
+
+    const settingEl = setting.settingEl as unknown as {
+      __children: Array<{
+        __created?: Array<{ cls: string }>;
+        __children?: unknown[];
+      }>;
+    };
+    const blocks = settingEl.__children.filter((c) => c.__created?.[0]?.cls === "aw-block");
+    expect(blocks).toHaveLength(1);
+    const paragraphCount = (blocks[0]?.__children ?? []).filter((c) =>
+      ((c as { __created?: Array<{ tag?: string }> }).__created ?? []).some((e) => e.tag === "p"),
+    ).length;
+    expect(paragraphCount).toBe(1);
+  });
+
   it("显示当前环境摘要", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);

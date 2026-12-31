@@ -51,7 +51,7 @@
 
 .aw-badge-active {
   color: var(--text-normal);
-  border: 1px solid var(--text-success);
+  border: 1px solid var(--text-normal);
 }
 
 .aw-badge-priority {

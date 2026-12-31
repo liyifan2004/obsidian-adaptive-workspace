@@ -84,7 +84,25 @@ export function makeStubElement(): HTMLElement {
       // 「标题行的 infoEl 被清掉 → 标题从页面上消失」这类缺陷。
       (el as unknown as { __emptied?: boolean }).__emptied = true;
     },
-    querySelector: () => null,
+    querySelector: (selector: string) => {
+      if (!selector.startsWith(".")) return null;
+      const cls = selector.slice(1);
+      const matches = (child: Record<string, unknown>): boolean => {
+        const classes = (child.__classes as string[] | undefined) ?? [];
+        if (classes.includes(cls)) return true;
+        const created = (child.__created as Array<{ cls?: string }> | undefined) ?? [];
+        return created.some((entry) => (entry.cls ?? "").split(/\s+/).includes(cls));
+      };
+      const search = (node: Record<string, unknown>): unknown => {
+        for (const child of (node.__children as Array<Record<string, unknown>>) ?? []) {
+          if (matches(child)) return child;
+          const nested = search(child);
+          if (nested) return nested;
+        }
+        return null;
+      };
+      return search(el);
+    },
     querySelectorAll: () => [],
     addEventListener: () => undefined,
     removeEventListener: () => undefined,

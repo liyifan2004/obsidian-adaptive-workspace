@@ -81,6 +81,13 @@ export class AdaptiveSettingTab extends PluginSettingTab {
    */
   private createBlock(setting: Setting): HTMLElement {
     setting.settingEl.addClass("aw-block-setting");
+    const existing = setting.settingEl.querySelector<HTMLElement>(".aw-block");
+    if (existing) {
+      // 声明式 render 回调会在 update() 时对同一行再次调用：复用并清空旧块，
+      // 不能每次追加新的 .aw-block（否则整组内容会重复渲染）。
+      existing.empty();
+      return existing;
+    }
     return setting.settingEl.createDiv({ cls: "aw-block" });
   }
 
