@@ -161,7 +161,7 @@ export interface MigrationResult {
 }
 
 export function migrate(raw: unknown): MigrationResult {
-  const data: Record<string, unknown> = isRecord(raw) ? raw : {};
+  let data: Record<string, unknown> = isRecord(raw) ? raw : {};
   let version = asNumber(data["settingsVersion"], 0);
   const fromVersion = version;
   if (version > CURRENT_SETTINGS_VERSION) {
@@ -173,7 +173,8 @@ export function migrate(raw: unknown): MigrationResult {
     if (step) {
       const stepped = step(data);
       // Steps may rewrite `settings`; keep the raw settings object for sanitizing.
-      Object.assign(data, stepped);
+      // Copy into a fresh object so a migration never mutates `loadData()`'s result.
+      data = Object.assign({}, data, stepped);
     }
     version += 1;
   }

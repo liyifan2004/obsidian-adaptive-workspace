@@ -294,8 +294,7 @@ export class InternalApi {
     const near = (a: number, b: number) => Math.abs(a - b) <= 4;
     const maximized =
       near(window.outerWidth, s.availWidth ?? 0) && near(window.outerHeight, s.availHeight ?? 0);
-    const fullscreen =
-      typeof document !== "undefined" && document.fullscreenElement !== null;
+    const fullscreen = activeDocument.fullscreenElement !== null;
     return { maximized, fullscreen, minimized: false };
   }
 
@@ -340,8 +339,8 @@ export class InternalApi {
     window.addEventListener("resize", onResize);
     cleanups.push(() => window.removeEventListener("resize", onResize));
     const onFullscreen = () => handlers.onStateChange();
-    document.addEventListener("fullscreenchange", onFullscreen);
-    cleanups.push(() => document.removeEventListener("fullscreenchange", onFullscreen));
+    activeDocument.addEventListener("fullscreenchange", onFullscreen);
+    cleanups.push(() => activeDocument.removeEventListener("fullscreenchange", onFullscreen));
     return () => cleanups.forEach((fn) => fn());
   }
 

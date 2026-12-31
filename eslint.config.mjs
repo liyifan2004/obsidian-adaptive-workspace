@@ -6,16 +6,15 @@ import obsidianmd from "eslint-plugin-obsidianmd";
  *
  * `eslint-plugin-obsidianmd` 是 **Obsidian 官方提供的自查工具** ——
  * 「Check your Obsidian plugin against the official developer guidelines」，
- * 商店审查用的正是它这套规则。
+ * 商店审查用的正是它这套规则（0.6.0 起与社区扫描器同口径，共 44 条规则）。
  *
  * ## 覆盖范围
  *
  * 用 `eslint .` 覆盖**整个仓库**，而不是只点名 `src test`。
  *
- * 只点名 `src test` 时，根目录的 `package.json` 完全游离在外 ——
- * 而官方规则里有 `validate-manifest` 与 `validate-license`，
- * 专门检查 manifest.json 与 package.json 的字段是否合法。
- * 没人检它，改坏了也不会被 CI 拦下。
+ * `configs.recommended` 按文件名匹配根目录的 `package.json`、`manifest.json`
+ * 与 `LICENSE`：不点名它们，`validate-manifest`、`validate-license` 与
+ * `depend/ban-dependencies` 就会静默地什么都不做。
  *
  * 与同 fleet 的 obsidian-folio、obsidian-jev-inbox-router、
  * obsidian-media-speed-enhancer 同一套口径。
@@ -50,6 +49,15 @@ export default defineConfig([
           allowDefaultProject: ["eslint.config.*"],
         },
       },
+    },
+  },
+
+  {
+    // 本插件尚未上架，id 仍可修改：让 validate-manifest 同时检查 id。
+    // 上架后 id 不可再改，删除这个覆盖块即可（0.5.1 起默认不再检查）。
+    files: ["manifest.json"],
+    rules: {
+      "obsidianmd/validate-manifest": ["warn", { checkId: true }],
     },
   },
 
