@@ -527,7 +527,13 @@
 
 .aw-diag-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--size-4-2);
+  max-width: 100%;
+}
+
+.aw-diag-actions button {
+  max-width: 100%;
 }
 
 .aw-diag-button {
@@ -575,8 +581,8 @@
 
 .aw-diag-row {
   display: grid;
-  grid-template-columns: minmax(8ch, 48%) minmax(0, 1fr);
-  gap: var(--size-4-1) var(--size-4-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-1);
   min-width: 0;
   padding: var(--size-4-1) 0 var(--size-4-1) var(--size-4-2);
   border-left: 3px solid transparent;
@@ -594,10 +600,6 @@
     padding-bottom: var(--size-4-12);
   }
 
-  .workspace-leaf-content[data-type="adaptive-workspace-diagnostics"] .aw-diag-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--size-4-1);
-  }
 }
 
 .aw-diag-row.aw-tone-success,

@@ -73,16 +73,20 @@ describe("styles.css guards", () => {
     expect(paintsSignal).toBe(true);
   });
 
-  it("窄窗口（≤680px）给 Diagnostics 留出右侧/底部空白，并改成标签在上、值在下的堆叠布局", () => {
+  it("Diagnostics 所有宽度都使用标签在上、值在下的堆叠布局（不会出现标签压到值列）", () => {
+    const rowRule = rules.find((rule) => rule.selector.trim() === ".aw-diag-row");
+    expect(rowRule?.body).toContain("grid-template-columns: minmax(0, 1fr)");
+  });
+
+  it("窄窗口（≤680px）给 Diagnostics 留出右侧/底部空白，并允许头部按钮换行", () => {
     expect(css).toMatch(
       /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*padding-right:\s*var\(--size-4-16\)/,
     );
     expect(css).toMatch(
       /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*padding-bottom:\s*var\(--size-4-12\)/,
     );
-    expect(css).toMatch(
-      /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*\.aw-diag-row\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/,
-    );
+    const actionsRule = rules.find((rule) => rule.selector.trim() === ".aw-diag-actions");
+    expect(actionsRule?.body).toContain("flex-wrap: wrap");
   });
 
   it("New rule 文字按钮命中区高度 ≥24px", () => {
