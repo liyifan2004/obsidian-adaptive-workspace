@@ -2,6 +2,7 @@ import {
   Notice,
   PluginSettingTab,
   Setting,
+  setIcon,
   type App,
   type Plugin,
   type SettingDefinition,
@@ -79,6 +80,19 @@ export function createNewRule(rules: readonly Rule[]): Rule {
     Number.POSITIVE_INFINITY,
   );
   return createDefaultRule(Number.isFinite(lowest) ? lowest - 1 : 10);
+}
+
+const RULE_EMPTY_STATE_TEXT =
+  "No rules yet. A rule combines display or window conditions with actions — " +
+  "add one to adapt your workspace automatically.";
+
+function createRuleEmptyState(): DocumentFragment {
+  return createFragment((fragment) => {
+    const row = fragment.createDiv({ cls: "aw-empty-state" });
+    const iconEl = row.createSpan({ cls: "aw-empty-state-icon" });
+    setIcon(iconEl, "list-plus");
+    row.createSpan({ text: RULE_EMPTY_STATE_TEXT, cls: "aw-empty-state-text" });
+  });
 }
 
 const DETECTION_LABEL: Record<DisplayDetectionMethod, string> = {
@@ -262,9 +276,9 @@ export class AdaptiveSettingTab extends PluginSettingTab {
 
     return {
       type: "list",
+      cls: "aw-rule-list",
       items,
-      emptyState:
-        "No rules yet. A rule combines display or window conditions with actions — add one to adapt your workspace automatically.",
+      emptyState: createRuleEmptyState(),
       addItem: {
         name: "New rule",
         action: () => this.host.openRuleEditor(this.newRule(settings)),

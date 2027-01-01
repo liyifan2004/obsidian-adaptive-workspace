@@ -28,7 +28,7 @@ export function createIcon(parent: HTMLElement, icon: string, cls?: string): HTM
 
 /** Small inline status badge. Colour alone carries the tone. */
 export function createBadge(parent: HTMLElement, text: string, tone: Tone = "muted"): HTMLElement {
-  return parent.createSpan({ text, cls: `aw-badge aw-badge-${tone}` });
+  return parent.createSpan({ text, cls: `aw-badge aw-badge-${tone} aw-tone-${tone}` });
 }
 
 export interface CalloutAction {
@@ -92,6 +92,7 @@ export function setFieldError(setting: Setting, message: string | null): void {
   setting.setErrorMessage(message);
   if (message && setting.errorEl) {
     setting.errorEl.empty();
+    setting.errorEl.addClass("aw-tone-error");
     createIcon(setting.errorEl, "alert-circle", "aw-inline-error-icon");
     setting.errorEl.createSpan({ text: message });
   }
@@ -99,7 +100,7 @@ export function setFieldError(setting: Setting, message: string | null): void {
 
 /** Inline error line for custom grid rows (condition / action editor rows). */
 export function createInlineError(parent: HTMLElement, message: string): HTMLElement {
-  const line = parent.createDiv({ cls: "aw-inline-error" });
+  const line = parent.createDiv({ cls: "aw-inline-error aw-tone-error" });
   createIcon(line, "alert-circle", "aw-inline-error-icon");
   line.createSpan({ text: message });
   return line;

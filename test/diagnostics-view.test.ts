@@ -97,7 +97,7 @@ describe("DiagnosticsView", () => {
       c.text.includes('"Laptop: quiet workspace" wants obsidian-git off'),
     );
     expect(conflictRows).toHaveLength(1);
-    expect(__created.some((c) => c.text.includes("1 warning — see Rules"))).toBe(true);
+    expect(__created.some((c) => c.text.includes("1 warning"))).toBe(true);
     expect(__created.some((c) => c.text.includes("Conflict on plugin"))).toBe(false);
     expect(__created.some((c) => c.cls.includes("aw-tone-warning"))).toBe(true);
     expect(__icons).toContain("alert-triangle");

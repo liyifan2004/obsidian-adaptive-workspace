@@ -55,7 +55,12 @@ function row(
     cls: `aw-diag-row${options.tone ? ` aw-tone-${options.tone}` : ""}`,
   });
   const labelEl = line.createSpan({ cls: "aw-diag-label" });
-  if (options.icon) createIcon(labelEl, options.icon, "aw-diag-icon");
+  if (options.icon) {
+    createIcon(labelEl, options.icon, "aw-diag-icon");
+  } else {
+    // Reserve the icon slot so labels line up with or without an icon.
+    labelEl.createSpan({ cls: "aw-icon aw-diag-icon" });
+  }
   labelEl.createSpan({ text: label });
   if (options.title) line.setAttribute("title", options.title);
   const valueEl = line.createSpan({ cls: "aw-diag-value" });
@@ -479,20 +484,21 @@ export class DiagnosticsView extends ItemView {
       const actionCount = entry.pluginActions.length + entry.commandActions.length;
       const parts = [`${entry.matchedRuleIds.length} matched`, `${actionCount} actions`];
       if (entry.errors.length > 0) {
-        parts.push(
-          `${entry.errors.length} ${entry.errors.length === 1 ? "error" : "errors"} — see Managed plugins`,
-        );
+        parts.push(`${entry.errors.length} ${entry.errors.length === 1 ? "error" : "errors"}`);
       }
       if (entry.warnings.length > 0) {
-        parts.push(
-          `${entry.warnings.length} ${entry.warnings.length === 1 ? "warning" : "warnings"} — see Rules`,
-        );
+        parts.push(`${entry.warnings.length} ${entry.warnings.length === 1 ? "warning" : "warnings"}`);
       }
       const hasErrors = entry.errors.length > 0;
       const hasWarnings = entry.warnings.length > 0;
       row(el, timeLabel(entry.time), parts.join(" · "), {
         tone: hasErrors ? "error" : hasWarnings ? "warning" : undefined,
         icon: hasErrors ? "x-circle" : hasWarnings ? "alert-triangle" : undefined,
+        title: hasErrors
+          ? "Errors are listed under Managed plugins."
+          : hasWarnings
+            ? "Warnings are summarized under Rules."
+            : undefined,
       });
       for (const action of entry.pluginActions) row(el, "Plugin action", action);
       for (const action of entry.commandActions) row(el, "Command", action);

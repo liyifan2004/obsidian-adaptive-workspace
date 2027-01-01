@@ -72,4 +72,111 @@ describe("styles.css guards", () => {
     );
     expect(paintsSignal).toBe(true);
   });
+
+  it("窄窗口（≤680px）给 Diagnostics 留出右侧被窗口裁切的空白，文本不再断在窗口边缘", () => {
+    expect(css).toMatch(
+      /@media \(width <= 680px\)\s*\{[^}]*data-type="adaptive-workspace-diagnostics"[^}]*padding-right:\s*48px/,
+    );
+  });
+
+  it("Diagnostics 换行用 break-word（普通单词按空格换行，只有长 token 才硬断）", () => {
+    const rowRule = rules.find((rule) => rule.selector.trim() === ".aw-diag-value");
+    expect(rowRule?.body).toContain("overflow-wrap: break-word");
+    expect(rowRule?.body).not.toContain("overflow-wrap: anywhere");
+  });
+});
+
+describe("contrast guards (WCAG AA)", () => {
+  type Rgb = [number, number, number];
+
+  function parseHex(hex: string): Rgb {
+    const value = hex.replace("#", "");
+    return [
+      parseInt(value.slice(0, 2), 16),
+      parseInt(value.slice(2, 4), 16),
+      parseInt(value.slice(4, 6), 16),
+    ];
+  }
+
+  function mix(first: Rgb, second: Rgb, ratio: number): Rgb {
+    return [
+      first[0] * ratio + second[0] * (1 - ratio),
+      first[1] * ratio + second[1] * (1 - ratio),
+      first[2] * ratio + second[2] * (1 - ratio),
+    ];
+  }
+
+  function luminance(rgb: Rgb): number {
+    const channel = (value: number): number => {
+      const scaled = value / 255;
+      return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  }
+
+  function contrast(first: Rgb, second: Rgb): number {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+
+  function toneToken(scope: string, tone: string): string {
+    const match = css.match(
+      new RegExp(`\\.${scope} \\.aw-tone-${tone}\\s*\\{[^}]*--aw-tone:\\s*(#[0-9a-fA-F]{6})`),
+    );
+    expect(match, `${scope} .aw-tone-${tone} 缺少显式 --aw-tone 色值`).not.toBeNull();
+    return match?.[1] ?? "#000000";
+  }
+
+  function badgeTint(tone: string): number {
+    const match = css.match(
+      new RegExp(`\\.aw-badge-${tone}\\s*\\{[^}]*color-mix\\(in srgb, var\\(--aw-tone\\) (\\d+)%, transparent\\)`),
+    );
+    expect(match, `.aw-badge-${tone} 缺少色调混合背景`).not.toBeNull();
+    return Number(match?.[1] ?? 0) / 100;
+  }
+
+  it("浅色主题的语义色与徽章在 #fff / #f6f6f6 / #f2f2f2 上都达到 4.5:1", () => {
+    for (const tone of ["success", "warning", "error"]) {
+      const token = parseHex(toneToken("theme-light", tone));
+      const tint = badgeTint(tone);
+      for (const backgroundHex of ["#ffffff", "#f6f6f6", "#f2f2f2"]) {
+        const background = parseHex(backgroundHex);
+        expect(
+          contrast(token, background),
+          `light ${tone} on ${backgroundHex} 低于 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrast(token, mix(token, background, tint)),
+          `light ${tone} badge on ${backgroundHex} 低于 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("浅色主题的条形/图标色在白底上达到 3:1（非文本对比）", () => {
+    for (const tone of ["success", "warning", "error"]) {
+      const token = parseHex(toneToken("theme-light", tone));
+      expect(contrast(token, parseHex("#ffffff"))).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("删除确认按钮白字在实心红底上达到 4.5:1", () => {
+    const match = css.match(
+      /\.aw-delete-confirm\.aw-tone-error\s*\{[^}]*--aw-tone:\s*(#[0-9a-fA-F]{6})/,
+    );
+    expect(match).not.toBeNull();
+    const background = parseHex(match?.[1] ?? "#000000");
+    expect(contrast(parseHex("#ffffff"), background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("深色主题的错误色与其徽章在 #1c1c1c / #232323 / #282828 上达到 4.5:1", () => {
+    const token = parseHex(toneToken("theme-dark", "error"));
+    const tint = badgeTint("error");
+    for (const backgroundHex of ["#1c1c1c", "#232323", "#282828"]) {
+      const background = parseHex(backgroundHex);
+      expect(contrast(token, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(token, mix(token, background, tint))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

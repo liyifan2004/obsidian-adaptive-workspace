@@ -451,8 +451,9 @@ describe("规则声明式列表", () => {
     const tab = makeTab(host);
     const list = renderRulesList(tab);
 
-    expect(typeof list.emptyState).toBe("string");
-    expect(list.emptyState).toContain("No rules yet");
+    expect(list.emptyState).toBeDefined();
+    expect(__created.some((c) => c.text.includes("No rules yet"))).toBe(true);
+    expect(__icons).toContain("list-plus");
     expect(list.addItem?.name).toBe("New rule");
     expect(typeof list.addItem?.action).toBe("function");
     expect(typeof list.onReorder).toBe("function");
@@ -515,9 +516,9 @@ describe("规则声明式列表", () => {
     expect(badgesOf(rowA)).toContain("Matching now");
     expect(badgesOf(rowA)).not.toContain("Active");
     expect(badgesOf(rowA).some((t) => /^P\d+$/.test(t))).toBe(false);
-    expect((rowA.settingEl as unknown as { __classes: string[] }).__classes).toContain(
-      "aw-rule-matched",
-    );
+    expect(
+      (rowA.settingEl as unknown as { __classes: string[] }).__classes,
+    ).toEqual(expect.arrayContaining(["aw-rule-matched", "aw-tone-success"]));
 
     expect(badgesOf(rowB)).toContain("Not matching");
     expect((rowB.settingEl as unknown as { __classes: string[] }).__classes).not.toContain(
@@ -592,6 +593,9 @@ describe("规则声明式列表", () => {
     expect(__confirmationModals).toHaveLength(1);
     const modal = __confirmationModals[0];
     expect(modal?.title).toBe("Delete rule");
+    expect(
+      (modal?.modalEl as unknown as { __classes: string[] }).__classes,
+    ).toEqual(expect.arrayContaining(["aw-delete-confirm", "aw-tone-error"]));
     expect(modal?.content).toBe(
       'Delete "Rule A"? It has 1 condition and 1 action. You can undo for 10 seconds from the notification.',
     );

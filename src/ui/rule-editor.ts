@@ -57,6 +57,10 @@ function operatorLabel(op: Operator): string {
   }
 }
 
+function setDropdownTitle(dropdown: DropdownComponent, title: string): void {
+  dropdown.selectEl.setAttribute("title", title);
+}
+
 /**
  * Schema-driven rule editor: condition/action rows are rendered from the
  * registry definitions, so new condition types never require rewriting this
@@ -225,6 +229,7 @@ export class RuleEditorModal extends Modal {
       typeDropdown.addOption(candidate.type, candidate.label);
     }
     if (!def) typeDropdown.addOption(condition.type, "Unknown condition");
+    setDropdownTitle(typeDropdown, def?.label ?? "Unknown condition");
     typeDropdown.setValue(condition.type).onChange((v: string) => {
       const newDef = this.host.conditionRegistry.get(v);
       const property = newDef?.properties[0];
@@ -256,6 +261,7 @@ export class RuleEditorModal extends Modal {
     for (const property of def.properties) {
       propertyDropdown.addOption(property.key, property.label);
     }
+    setDropdownTitle(propertyDropdown, propDef?.label ?? condition.property);
     propertyDropdown.setValue(condition.property).onChange((v: string) => {
       const property = def.properties.find((p) => p.key === v);
       condition.property = v;
@@ -273,8 +279,10 @@ export class RuleEditorModal extends Modal {
       if (!propDef.operators.includes(condition.operator)) {
         condition.operator = propDef.defaultOperator;
       }
+      setDropdownTitle(operatorDropdown, operatorLabel(condition.operator));
       operatorDropdown.setValue(condition.operator).onChange((v: string) => {
         condition.operator = v as Operator;
+        setDropdownTitle(operatorDropdown, operatorLabel(condition.operator));
       });
       this.renderValueInput(grid.createDiv({ cls: "aw-cell" }), propDef, condition);
     } else {
@@ -292,16 +300,23 @@ export class RuleEditorModal extends Modal {
       case "boolean": {
         const dropdown = new DropdownComponent(cell);
         dropdown.addOption("true", "True").addOption("false", "False");
+        const label = condition.value === true ? "True" : "False";
+        setDropdownTitle(dropdown, label);
         dropdown.setValue(String(condition.value === true)).onChange((v) => {
           condition.value = v === "true";
+          setDropdownTitle(dropdown, v === "true" ? "True" : "False");
         });
         break;
       }
       case "enum": {
         const dropdown = new DropdownComponent(cell);
         for (const option of propDef.options ?? []) dropdown.addOption(option.value, option.label);
+        const selected = propDef.options?.find((o) => o.value === String(condition.value));
+        setDropdownTitle(dropdown, selected?.label ?? String(condition.value));
         dropdown.setValue(String(condition.value)).onChange((v) => {
           condition.value = v;
+          const option = propDef.options?.find((o) => o.value === v);
+          setDropdownTitle(dropdown, option?.label ?? v);
         });
         break;
       }
@@ -309,16 +324,20 @@ export class RuleEditorModal extends Modal {
         const input = new TextComponent(cell);
         input.inputEl.type = "number";
         input.inputEl.addClass("aw-number-input");
+        input.inputEl.setAttribute("title", String(condition.value));
         input.setValue(String(condition.value)).onChange((v) => {
           const n = Number(v);
           if (v.trim() !== "" && Number.isFinite(n)) condition.value = n;
+          input.inputEl.setAttribute("title", v);
         });
         break;
       }
       default: {
         const input = new TextComponent(cell);
+        input.inputEl.setAttribute("title", String(condition.value));
         input.setValue(String(condition.value)).onChange((v) => {
           condition.value = v;
+          input.inputEl.setAttribute("title", v);
         });
       }
     }
@@ -356,6 +375,7 @@ export class RuleEditorModal extends Modal {
     }
     const def = this.host.actionRegistry.get(action.type);
     if (!def) actionDropdown.addOption(action.type, "Unknown action");
+    setDropdownTitle(actionDropdown, def?.label ?? "Unknown action");
     actionDropdown.setValue(action.type).onChange((v: string) => {
       action.type = v;
       action.target = "";
@@ -375,27 +395,36 @@ export class RuleEditorModal extends Modal {
     const targetCell = grid.createDiv({ cls: "aw-cell" });
     const triggerCell = grid.createDiv({ cls: "aw-cell" });
     if (def.targetKind === "plugin") {
+      const label = action.target ? `Plugin: ${action.target}` : "Choose plugin…";
       const button = targetCell.createEl("button", {
-        text: action.target ? `Plugin: ${action.target}` : "Choose plugin…",
         cls: "aw-target-button",
-        attr: { type: "button" },
+        attr: { type: "button", title: label, "aria-label": label },
       });
+      button.createSpan({ text: label, cls: "aw-target-button-label" });
       button.addEventListener("click", () => {
-        new PluginSuggestModal(this.app, this.host.listPlugins(), (item) => {
-          action.target = item.id;
-          this.clearRowError();
-          this.renderActions();
-        }).open();
+        const picker = new PluginSuggestModal(
+          this.app,
+          this.host.listPlugins(),
+          (item) => {
+            action.target = item.id;
+            this.clearRowError();
+            this.renderActions();
+          },
+          () => this.modalEl.removeClass("aw-modal-covered"),
+        );
+        this.modalEl.addClass("aw-modal-covered");
+        picker.open();
       });
     } else if (def.targetKind === "command") {
+      const label = action.target ? `Command: ${action.target}` : "Choose command…";
       const button = targetCell.createEl("button", {
-        text: action.target ? `Command: ${action.target}` : "Choose command…",
         cls: "aw-target-button",
-        attr: { type: "button" },
+        attr: { type: "button", title: label, "aria-label": label },
       });
+      button.createSpan({ text: label, cls: "aw-target-button-label" });
       button.addEventListener("click", () => {
         const pluginNames = new Map(this.host.listPlugins().map((plugin) => [plugin.id, plugin.name]));
-        new CommandSuggestModal(
+        const picker = new CommandSuggestModal(
           this.app,
           this.host.listCommands(),
           (item) => {
@@ -404,17 +433,29 @@ export class RuleEditorModal extends Modal {
             this.renderActions();
           },
           pluginNames,
-        ).open();
+          () => this.modalEl.removeClass("aw-modal-covered"),
+        );
+        this.modalEl.addClass("aw-modal-covered");
+        picker.open();
       });
       const triggerDropdown = new DropdownComponent(triggerCell);
       triggerDropdown
         .addOption("onEnter", "Run once when rule activates")
         .addOption("onEvaluate", "Run on every matching evaluation");
-      triggerDropdown
-        .setValue(action.trigger === "onEvaluate" ? "onEvaluate" : "onEnter")
-        .onChange((v: string) => {
-          action.trigger = v as ActionTrigger;
-        });
+      const triggerValue = action.trigger === "onEvaluate" ? "onEvaluate" : "onEnter";
+      setDropdownTitle(
+        triggerDropdown,
+        triggerValue === "onEvaluate"
+          ? "Run on every matching evaluation"
+          : "Run once when rule activates",
+      );
+      triggerDropdown.setValue(triggerValue).onChange((v: string) => {
+        action.trigger = v as ActionTrigger;
+        setDropdownTitle(
+          triggerDropdown,
+          v === "onEvaluate" ? "Run on every matching evaluation" : "Run once when rule activates",
+        );
+      });
 
       if (action.target) {
         const command = this.host.listCommands().find((c) => c.id === action.target);
@@ -472,7 +513,9 @@ export class RuleEditorModal extends Modal {
     }
     for (const condition of result.conditions) {
       const line = callout.createDiv({
-        cls: `aw-test-condition${condition.met ? "" : " aw-test-condition-failed"}`,
+        cls:
+          `aw-test-condition aw-tone-${condition.met ? "success" : "muted"}` +
+          `${condition.met ? "" : " aw-test-condition-failed"}`,
       });
       createIcon(line, condition.met ? "check" : "x", "aw-test-condition-icon");
       line.createSpan({ text: `${condition.description} — currently ${condition.actual}` });

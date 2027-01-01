@@ -30,6 +30,16 @@ export const __icons: string[] = [];
 /** 创建过的 Notice（撤销通知等）。 */
 export const __notices: Notice[] = [];
 
+/** Obsidian 的 createFragment：返回可挂子节点的桩。 */
+export function createFragment(callback?: (fragment: DocumentFragment) => void): DocumentFragment {
+  const fragment = makeStubElement();
+  callback?.(fragment as unknown as DocumentFragment);
+  return fragment as unknown as DocumentFragment;
+}
+
+// Obsidian 把 createFragment 暴露为全局函数；测试里挂到 globalThis。
+(globalThis as Record<string, unknown>)["createFragment"] = createFragment;
+
 /** Obsidian 的 setIcon：记录图标名，给元素挂上标记类。 */
 export function setIcon(parent: HTMLElement, iconId: string): void {
   __icons.push(iconId);
@@ -260,7 +270,8 @@ export class ConfirmationModal extends Modal {
     __confirmationModals.push(this);
   }
 
-  addClass(_cls: string): this {
+  addClass(cls: string): this {
+    this.modalEl.addClass(...cls.split(/\s+/).filter(Boolean));
     return this;
   }
 

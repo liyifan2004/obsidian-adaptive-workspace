@@ -27,6 +27,7 @@ export function decorateRuleRow(setting: Setting, rule: Rule, summary: string, o
   setting.settingEl.addClass("aw-rule-row");
   setting.settingEl.removeClass("aw-rule-matched");
   setting.settingEl.removeClass("aw-rule-disabled");
+  setting.settingEl.removeClass("aw-tone-success");
   setting.descEl.addClass("aw-rule-summary");
   setting.descEl.setAttribute("title", summary);
 
@@ -35,6 +36,7 @@ export function decorateRuleRow(setting: Setting, rule: Rule, summary: string, o
     createBadge(setting.nameEl, "Not enabled", "muted");
   } else if (options.matched === true) {
     setting.settingEl.addClass("aw-rule-matched");
+    setting.settingEl.addClass("aw-tone-success");
     createBadge(setting.nameEl, "Matching now", "success");
     setting.setTooltip("This rule matches the current environment.");
   } else if (options.matched === false) {
@@ -57,6 +59,7 @@ export function confirmDeleteRule(app: App, rule: Rule, onConfirm: () => void): 
   const conditions = plural(rule.conditions.length, "condition");
   const actions = plural(rule.actions.length, "action");
   new ConfirmationModal(app)
+    .addClass("aw-delete-confirm aw-tone-error")
     .setTitle("Delete rule")
     .setContent(
       `Delete "${rule.name}"? It has ${conditions} and ${actions}. ` +

@@ -9,9 +9,15 @@ export class PluginSuggestModal extends SuggestModal<PluginManifestLike> {
     app: App,
     private readonly items: PluginManifestLike[],
     private readonly onPick: (item: PluginManifestLike) => void,
+    private readonly onClosed?: () => void,
   ) {
     super(app);
     this.setPlaceholder("Search installed plugins…");
+  }
+
+  override onClose(): void {
+    super.onClose();
+    this.onClosed?.();
   }
 
   override getSuggestions(query: string): PluginManifestLike[] {
@@ -67,9 +73,15 @@ export class CommandSuggestModal extends SuggestModal<CommandLike> {
     private readonly items: CommandLike[],
     private readonly onPick: (item: CommandLike) => void,
     private readonly pluginNames: ReadonlyMap<string, string> = new Map(),
+    private readonly onClosed?: () => void,
   ) {
     super(app);
     this.setPlaceholder("Search commands…");
+  }
+
+  override onClose(): void {
+    super.onClose();
+    this.onClosed?.();
   }
 
   override onOpen(): void {
@@ -120,7 +132,7 @@ export class CommandSuggestModal extends SuggestModal<CommandLike> {
       cls: "aw-pick-id",
     });
     if (this.showInlineWarnings && isLikelyToggleCommand(item.id, item.name)) {
-      const warning = el.createDiv({ cls: "aw-pick-warning" });
+      const warning = el.createDiv({ cls: "aw-pick-warning aw-tone-warning" });
       createIcon(warning, "alert-triangle", "aw-pick-warning-icon");
       warning.createSpan({ text: "Toggle command — switches something on or off" });
     }

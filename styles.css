@@ -22,6 +22,25 @@
   --aw-tone: var(--text-faint);
 }
 
+/* Obsidian's semantic colours are tuned for dark surfaces. On light surfaces
+   they fall below WCAG AA (green 2.1:1, orange 2.4:1, red 4.2:1), so use
+   darker tokens on light themes and a lighter red on dark badges. */
+.theme-light .aw-tone-success {
+  --aw-tone: #067230;
+}
+
+.theme-light .aw-tone-warning {
+  --aw-tone: #8f4600;
+}
+
+.theme-light .aw-tone-error {
+  --aw-tone: #b32438;
+}
+
+.theme-dark .aw-tone-error {
+  --aw-tone: #ff7a7e;
+}
+
 .aw-icon {
   display: inline-flex;
   align-items: center;
@@ -45,28 +64,28 @@
 }
 
 .aw-badge-success {
-  color: var(--text-success);
-  background-color: color-mix(in srgb, var(--text-success) 14%, transparent);
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
 }
 
 .aw-badge-warning {
-  color: var(--text-warning);
-  background-color: color-mix(in srgb, var(--text-warning) 14%, transparent);
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
 }
 
 .aw-badge-error {
-  color: var(--text-error);
-  background-color: color-mix(in srgb, var(--text-error) 14%, transparent);
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
 }
 
 .aw-badge-info {
-  color: var(--text-accent);
-  background-color: color-mix(in srgb, var(--text-accent) 14%, transparent);
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
 }
 
 .aw-badge-muted {
   color: var(--text-muted);
-  background-color: var(--background-modifier-hover);
+  background-color: color-mix(in srgb, var(--text-muted) 10%, transparent);
 }
 
 .aw-text-button {
@@ -158,6 +177,34 @@
   padding: var(--size-4-2) 0;
 }
 
+.aw-empty-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+}
+
+.aw-empty-state-icon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+
+  --icon-size: var(--icon-m);
+}
+
+.aw-empty-state-text {
+  min-width: 0;
+}
+
+.setting-group.aw-rule-list {
+  margin-top: var(--size-4-3);
+}
+
+.setting-group.aw-rule-list .setting-item-heading {
+  min-height: 0;
+  margin-bottom: var(--size-4-1);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
 .aw-env-summary {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -188,9 +235,9 @@
    card rules (0,3,0), which reset border/padding and would hide the match bar.
    box-shadow draws inside the row, so the bar survives card clipping too. */
 .setting-group .setting-item.aw-rule-matched:not(.setting-item-heading) {
-  box-shadow: inset 3px 0 0 var(--text-success);
+  box-shadow: inset 3px 0 0 var(--aw-tone);
   padding-left: calc(var(--setting-items-padding-x, var(--size-4-4)) + var(--size-4-2));
-  background-color: color-mix(in srgb, var(--text-success) 8%, transparent);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
 }
 
 .setting-group .setting-item.aw-rule-disabled:not(.setting-item-heading) .setting-item-name {
@@ -223,6 +270,24 @@
   max-width: 92vw;
 }
 
+.aw-rule-editor.aw-modal-covered {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+.aw-delete-confirm.aw-tone-error {
+  --aw-tone: #b32438;
+}
+
+.aw-delete-confirm button.mod-destructive.mod-cta {
+  background-color: var(--aw-tone);
+  color: var(--text-on-accent);
+}
+
+.aw-delete-confirm button.mod-destructive.mod-cta:hover {
+  background-color: color-mix(in srgb, var(--aw-tone) 88%, var(--text-normal));
+}
+
 .aw-rule-editor .aw-field-row .setting-item-control {
   flex: 0 1 60%;
 }
@@ -239,11 +304,11 @@
 }
 
 .aw-cond-grid {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.85fr) minmax(0, 1.15fr) auto;
 }
 
 .aw-action-grid {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.7fr) minmax(0, 1.4fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.6fr) auto;
 }
 
 .aw-grid-header {
@@ -264,14 +329,25 @@
   min-width: 0;
 }
 
+.aw-cell select {
+  text-overflow: ellipsis;
+}
+
 .aw-cell-remove {
   display: flex;
   justify-content: flex-end;
 }
 
 .aw-target-button {
+  display: flex;
+  justify-content: flex-start;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
+}
+
+.aw-target-button-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -313,11 +389,7 @@
 }
 
 .aw-test-condition-icon {
-  color: var(--text-success);
-}
-
-.aw-test-condition-failed .aw-test-condition-icon {
-  color: var(--text-faint);
+  color: var(--aw-tone);
 }
 
 .aw-inline-error {
@@ -325,14 +397,14 @@
   align-items: center;
   gap: var(--size-4-1);
   padding: var(--size-4-1) 0;
-  color: var(--text-error);
+  color: var(--aw-tone, var(--text-error));
   font-size: var(--font-ui-small);
 }
 
 .aw-inline-error-icon {
   display: inline-flex;
   margin-right: var(--size-4-1);
-  color: var(--text-error);
+  color: var(--aw-tone, var(--text-error));
   vertical-align: middle;
 }
 
@@ -345,7 +417,7 @@
 }
 
 .aw-rule-editor .setting-item-error {
-  color: var(--text-error);
+  color: var(--aw-tone, var(--text-error));
 }
 
 .aw-rule-editor .modal-button-container {
@@ -421,7 +493,7 @@
 
 .aw-diag-row {
   display: grid;
-  grid-template-columns: minmax(8ch, 38%) minmax(0, 1fr);
+  grid-template-columns: minmax(8ch, 34%) minmax(0, 1fr);
   gap: var(--size-4-1) var(--size-4-3);
   min-width: 0;
   padding: var(--size-4-1) 0 var(--size-4-1) var(--size-4-2);
@@ -429,6 +501,15 @@
   border-bottom: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
   line-height: var(--line-height-tight);
+}
+
+/* Obsidian keeps the right sidebar at its 300px width on windows narrower
+   than ~680px, so the pane extends past the window edge. Reserve the clipped
+   gutter on narrow windows so Diagnostics text wraps inside the viewport. */
+@media (width <= 680px) {
+  .workspace-leaf-content[data-type="adaptive-workspace-diagnostics"] .view-content {
+    padding-right: 48px;
+  }
 }
 
 .aw-diag-row.aw-tone-success,
@@ -443,10 +524,13 @@
   gap: var(--size-4-1);
   min-width: 0;
   font-weight: var(--font-semibold);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .aw-diag-icon {
+  flex: 0 0 auto;
+  width: var(--icon-s);
+  height: var(--icon-s);
   color: var(--aw-tone, var(--text-muted));
 }
 
@@ -457,7 +541,12 @@
   gap: var(--size-4-1);
   min-width: 0;
   color: var(--text-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.aw-diag-value > span {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .aw-tone-success .aw-diag-value,
@@ -491,12 +580,12 @@
   display: flex;
   align-items: center;
   gap: var(--size-4-1);
-  color: var(--text-warning);
+  color: var(--aw-tone);
   font-size: var(--font-ui-smaller);
 }
 
 .aw-pick-warning-icon {
-  color: var(--text-warning);
+  color: var(--aw-tone);
 }
 
 .aw-pick-summary {
@@ -509,10 +598,10 @@
   gap: var(--size-4-2);
   padding: var(--size-4-2) var(--size-4-4);
   border-bottom: 1px solid var(--background-modifier-border);
-  color: var(--text-warning);
+  color: var(--aw-tone);
   font-size: var(--font-ui-smaller);
 }
 
 .aw-pick-summary-icon {
-  color: var(--text-warning);
+  color: var(--aw-tone);
 }
