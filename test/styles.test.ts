@@ -154,6 +154,20 @@ describe("contrast guards (WCAG AA)", () => {
     }
   });
 
+  it("浅色命中行内叠加底色后的 Matching now 徽章仍达到 4.5:1", () => {
+    const token = parseHex(toneToken("theme-light", "success"));
+    const tint = badgeTint("success");
+    for (const backgroundHex of ["#ffffff", "#f6f6f6", "#f2f2f2"]) {
+      const card = parseHex(backgroundHex);
+      const matchedRow = mix(token, card, 0.1);
+      const badge = mix(token, matchedRow, tint);
+      expect(
+        contrast(token, badge),
+        `light success badge stacked on matched row over ${backgroundHex} 低于 4.5:1`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("浅色主题的条形/图标色在白底上达到 3:1（非文本对比）", () => {
     for (const tone of ["success", "warning", "error"]) {
       const token = parseHex(toneToken("theme-light", tone));

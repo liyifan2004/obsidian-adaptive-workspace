@@ -55,7 +55,7 @@ describe("RuleEditorModal", () => {
     expect(names).toContain("Actions");
     expect(names).not.toContain("Priority");
 
-    for (const header of ["Type", "Property", "Operator", "Value", "Action", "Target", "Trigger"]) {
+    for (const header of ["Type", "Property", "Operator", "Value", "Action", "Target"]) {
       expect(__created.some((c) => c.cls === "aw-grid-header-cell" && c.text === header)).toBe(true);
     }
     expect(__created.some((c) => c.text === "Plugin: example-plugin")).toBe(true);
@@ -75,6 +75,10 @@ describe("RuleEditorModal", () => {
     expect(valid).toBe(false);
     expect(__created.some((c) => c.text === "Enter a name for this rule.")).toBe(true);
     expect(__created.some((c) => c.text === "Choose a plugin for “Enable plugin”.")).toBe(true);
+    const nameRow = __createdSettings.find((s) => s.name === "Rule name");
+    expect(
+      (nameRow?.settingEl as unknown as { __classes: string[] }).__classes,
+    ).toContain("aw-tone-error");
     expect(__created.some((c) => c.text.includes("enablePlugin"))).toBe(false);
     expect((modal.contentEl as unknown as { querySelector: (s: string) => unknown }).querySelector(".aw-row-invalid")).not.toBeNull();
     expect(__created.some((c) => c.cls.includes("aw-inline-error"))).toBe(true);
@@ -94,6 +98,23 @@ describe("RuleEditorModal", () => {
     expect(__created.some((c) => c.text === "Add at least one condition.")).toBe(true);
     expect(__created.some((c) => c.text === "Add at least one action.")).toBe(true);
     expect(__created.some((c) => c.cls.includes("aw-tone-error"))).toBe(true);
+  });
+
+  it("命令动作把 Trigger 放到独立整行（不挤在列里），目标按钮用可换行文本", () => {
+    const modal = new RuleEditorModal(
+      {} as never,
+      makeHost(),
+      makeRule({ actions: [{ type: "executeCommand", target: "workspace:toggle-stacked-tabs" }] }),
+      () => undefined,
+    );
+    modal.onOpen();
+
+    expect(__created.some((c) => c.text === "Trigger" && c.cls === "aw-trigger-label")).toBe(true);
+    expect(
+      __created.some(
+        (c) => c.text === "Command: workspace:toggle-stacked-tabs" && c.cls === "aw-target-button-label",
+      ),
+    ).toBe(true);
   });
 
   it("移除条件 / 动作的按钮用 minus 图标，不占用整条规则删除（x）的语义", () => {

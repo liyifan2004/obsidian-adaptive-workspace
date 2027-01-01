@@ -75,6 +75,9 @@ export function makeStubElement(): HTMLElement {
     getAttribute: () => null,
     addClass: (...classes: string[]) => {
       for (const c of classes) {
+        if (/\s/.test(c)) {
+          throw new Error(`InvalidCharacterError: class token "${c}" contains whitespace`);
+        }
         const list = el.__classes as string[];
         if (!list.includes(c)) list.push(c);
       }
@@ -271,7 +274,7 @@ export class ConfirmationModal extends Modal {
   }
 
   addClass(cls: string): this {
-    this.modalEl.addClass(...cls.split(/\s+/).filter(Boolean));
+    this.modalEl.addClass(cls);
     return this;
   }
 

@@ -461,15 +461,15 @@ export class DiagnosticsView extends ItemView {
       ? [...snapshot.evaluateLog].reverse()
       : snapshot.evaluateLog.slice(-recentLimit).reverse();
     const title =
-      total > recentLimit && !this.expandEvaluateLog
-        ? `Evaluate log (last ${recentLimit} of ${total})`
+      total > recentLimit
+        ? `Evaluate log · ${this.expandEvaluateLog ? `all ${total}` : `${recentLimit} of ${total}`}`
         : `Evaluate log (${total})`;
     sectionHeading(
       el,
       title,
       total > recentLimit
         ? {
-            text: this.expandEvaluateLog ? "Show recent" : `Show all (${total})`,
+            text: this.expandEvaluateLog ? "Show recent" : "Show all",
             onClick: () => {
               this.expandEvaluateLog = !this.expandEvaluateLog;
               this.render();
@@ -515,15 +515,15 @@ export class DiagnosticsView extends ItemView {
     const recentLimit = 10;
     const visible = this.expandPluginLog ? groups : groups.slice(0, recentLimit);
     const title =
-      groups.length > recentLimit && !this.expandPluginLog
-        ? `Plugin log (last ${recentLimit} of ${groups.length})`
+      groups.length > recentLimit
+        ? `Plugin log · ${this.expandPluginLog ? `all ${groups.length}` : `${recentLimit} of ${groups.length}`}`
         : `Plugin log (${groups.length})`;
     sectionHeading(
       el,
       title,
       groups.length > recentLimit
         ? {
-            text: this.expandPluginLog ? "Show recent" : `Show all (${groups.length})`,
+            text: this.expandPluginLog ? "Show recent" : "Show all",
             onClick: () => {
               this.expandPluginLog = !this.expandPluginLog;
               this.render();

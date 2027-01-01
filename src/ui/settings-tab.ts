@@ -83,8 +83,7 @@ export function createNewRule(rules: readonly Rule[]): Rule {
 }
 
 const RULE_EMPTY_STATE_TEXT =
-  "No rules yet. A rule combines display or window conditions with actions — " +
-  "add one to adapt your workspace automatically.";
+  "No rules yet. A rule combines display or window conditions with actions to adapt your workspace automatically.";
 
 function createRuleEmptyState(): DocumentFragment {
   return createFragment((fragment) => {
@@ -173,6 +172,26 @@ export class AdaptiveSettingTab extends PluginSettingTab {
             },
           },
           {
+            name: "Run commands on startup",
+            desc:
+              "By default, command actions do not fire when Obsidian starts. " +
+              "Enable this if your commands should also run on startup.",
+            render: (setting: Setting) => {
+              const settings = this.host.pluginSettings;
+              setting.addToggle((t) => {
+                t.setValue(settings.runCommandsOnStartup).onChange(async (v) => {
+                  await this.setControlValue("runCommandsOnStartup", v);
+                });
+              });
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: "Plugin state",
+        items: [
+          {
             name: "Enable adaptive workspace",
             desc:
               "When off, no rules are evaluated and nothing is changed. Plugin states produced while it " +
@@ -184,19 +203,13 @@ export class AdaptiveSettingTab extends PluginSettingTab {
                   await this.setControlValue("enabled", v);
                 });
               });
-            },
-          },
-          {
-            name: "Run commands on startup",
-            desc:
-              "By default, command actions do not fire when Obsidian starts. " +
-              "Enable this if your commands should also run on startup.",
-            render: (setting: Setting) => {
-              const settings = this.host.pluginSettings;
-              setting.addToggle((t) => {
-                t.setValue(settings.runCommandsOnStartup).onChange(async (v) => {
-                  await this.setControlValue("runCommandsOnStartup", v);
-                });
+              setting.descEl.empty();
+              createCallout(setting.descEl, {
+                tone: "warning",
+                icon: "alert-triangle",
+                body:
+                  "Turning this off stops all rules. Plugins that rules changed stay as they are — " +
+                  "states are never restored on disable or uninstall.",
               });
             },
           },
@@ -277,6 +290,7 @@ export class AdaptiveSettingTab extends PluginSettingTab {
     return {
       type: "list",
       cls: "aw-rule-list",
+      visible: settings.rules.length > 0,
       items,
       emptyState: createRuleEmptyState(),
       addItem: {
@@ -500,6 +514,21 @@ export class AdaptiveSettingTab extends PluginSettingTab {
       ? `Current environment: ${this.host.getEnvironmentSummary() ?? "Not evaluated yet"}`
       : "Adaptive workspace is disabled — rules are not evaluated.";
     body.createDiv({ cls: "aw-env-summary", text: summary });
+
+    if (settings.rules.length === 0) {
+      const empty = body.createDiv({ cls: "aw-empty-state" });
+      const iconEl = empty.createSpan({ cls: "aw-empty-state-icon" });
+      setIcon(iconEl, "list-plus");
+      empty.createSpan({ text: RULE_EMPTY_STATE_TEXT, cls: "aw-empty-state-text" });
+      const button = empty.createEl("button", {
+        text: "New rule",
+        cls: "aw-empty-state-button mod-cta",
+        attr: { type: "button" },
+      });
+      button.addEventListener("click", () => this.host.openRuleEditor(this.newRule(settings)));
+      return;
+    }
+
     body.createDiv({
       cls: "aw-rule-hint",
       text:

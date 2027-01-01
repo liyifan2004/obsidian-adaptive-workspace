@@ -147,7 +147,7 @@ export class RuleEditorModal extends Modal {
           this.renderActions();
         }),
       );
-    this.renderColumnHeader(contentEl, "aw-action-grid", ["Action", "Target", "Trigger", ""]);
+    this.renderColumnHeader(contentEl, "aw-action-grid", ["Action", "Target", ""]);
     this.actionsEl = contentEl.createDiv({ cls: "aw-rows" });
 
     new Setting(contentEl).setName("Enabled").addToggle((t) => {
@@ -385,7 +385,6 @@ export class RuleEditorModal extends Modal {
 
     if (!def) {
       grid.createDiv({ cls: "aw-cell" });
-      grid.createDiv({ cls: "aw-cell" });
       this.addRemoveButton(grid.createDiv({ cls: "aw-cell aw-cell-remove" }), "Remove action", () =>
         this.removeAction(action),
       );
@@ -393,7 +392,6 @@ export class RuleEditorModal extends Modal {
     }
 
     const targetCell = grid.createDiv({ cls: "aw-cell" });
-    const triggerCell = grid.createDiv({ cls: "aw-cell" });
     if (def.targetKind === "plugin") {
       const label = action.target ? `Plugin: ${action.target}` : "Choose plugin…";
       const button = targetCell.createEl("button", {
@@ -438,7 +436,10 @@ export class RuleEditorModal extends Modal {
         this.modalEl.addClass("aw-modal-covered");
         picker.open();
       });
-      const triggerDropdown = new DropdownComponent(triggerCell);
+
+      const triggerRow = row.createDiv({ cls: "aw-trigger-row" });
+      triggerRow.createSpan({ text: "Trigger", cls: "aw-trigger-label" });
+      const triggerDropdown = new DropdownComponent(triggerRow);
       triggerDropdown
         .addOption("onEnter", "Run once when rule activates")
         .addOption("onEvaluate", "Run on every matching evaluation");
@@ -556,7 +557,11 @@ export class RuleEditorModal extends Modal {
     );
     this.validation = result;
 
-    if (this.nameSetting) setFieldError(this.nameSetting, result.nameError);
+    if (this.nameSetting) {
+      setFieldError(this.nameSetting, result.nameError);
+      if (result.nameError) this.nameSetting.settingEl.addClass("aw-tone-error");
+      else this.nameSetting.settingEl.removeClass("aw-tone-error");
+    }
     this.nameInput?.setAttribute("aria-invalid", result.nameError ? "true" : "false");
     this.renderConditions();
     this.renderActions();

@@ -79,7 +79,14 @@ export default class AdaptiveWorkspacePlugin
 
     this.api = new InternalApi(this.app);
     const probe = this.api.probe();
-    this.log.info(`API probe: tier=${this.api.capabilityTier()} via=${probe.via}`);
+    const tier = this.api.capabilityTier();
+    const tierText =
+      tier === "full"
+        ? "full capability"
+        : tier === "limited"
+          ? "limited capability (some actions are unavailable)"
+          : "degraded capability (using the page-based fallback)";
+    this.log.info(`Environment access ready — ${tierText}`);
     for (const note of probe.notes) this.log.warn(note);
 
     this.detector = new EnvironmentDetector(

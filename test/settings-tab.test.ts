@@ -190,17 +190,35 @@ beforeEach(() => {
 });
 
 describe("声明式设置定义", () => {
-  it("包含 3 个分组、1 个规则列表和 1 个诊断分组；开场说明并入第一组", () => {
+  it("分组：开场说明并入首组；Plugin state 独立成组；含规则列表与诊断分组", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);
 
     const defs = definitionsOf(tab);
-    expect(defs).toHaveLength(5);
-    expect(defs.map((d) => d.type)).toEqual(["group", "group", "group", "list", "group"]);
+    expect(defs).toHaveLength(6);
+    expect(defs.map((d) => d.type)).toEqual(["group", "group", "group", "group", "list", "group"]);
     expect(defs[0]?.heading).toBeUndefined();
-    expect(defs[0]?.items?.[0]?.name).toBe("About");
-    expect(defs[1]?.heading).toBe("Display identity");
-    expect(defs[2]?.heading).toBe("Rules");
+    expect(defs[0]?.items?.map((i) => i.name)).toEqual(["About", "Run commands on startup"]);
+    expect(defs[1]?.heading).toBe("Plugin state");
+    expect(defs[1]?.items?.[0]?.name).toBe("Enable adaptive workspace");
+    expect(defs[2]?.heading).toBe("Display identity");
+    expect(defs[3]?.heading).toBe("Rules");
+  });
+
+  it("Plugin state 组把数据后果渲染为 warning 警示（图标 + 语气），不是普通说明文字", () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS });
+    const tab = makeTab(host);
+    const group = definitionsOf(tab).find((d) => d.heading === "Plugin state");
+    const setting = new Setting(makeStubElement());
+    group?.items?.[0]?.render?.(setting);
+
+    expect(__icons).toContain("alert-triangle");
+    expect(__created.some((c) => c.cls.includes("aw-callout") && c.cls.includes("aw-tone-warning"))).toBe(
+      true,
+    );
+    expect(
+      __created.some((c) => c.text.includes("never restored on disable or uninstall")),
+    ).toBe(true);
   });
 
   it("分组标题不含插件名，也不含 settings / options / general", () => {
@@ -446,7 +464,7 @@ describe("规则区状态与警告", () => {
 });
 
 describe("规则声明式列表", () => {
-  it("用原生 list：自带 emptyState、addItem、onReorder、onDelete", () => {
+  it("用原生 list：addItem / onReorder / onDelete 齐全，空规则时列表隐藏", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);
     const list = renderRulesList(tab);
@@ -458,6 +476,48 @@ describe("规则声明式列表", () => {
     expect(typeof list.addItem?.action).toBe("function");
     expect(typeof list.onReorder).toBe("function");
     expect(typeof list.onDelete).toBe("function");
+    expect((list as unknown as { visible?: boolean }).visible).toBe(false);
+  });
+
+  it("没有规则时在 Rules 组里显示带图标的空态与显式 New rule 按钮（点击打开编辑器）", () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS });
+    const tab = makeTab(host);
+    const rulesGroup = definitionsOf(tab).find((d) => d.heading === "Rules");
+    const setting = new Setting(makeStubElement());
+    rulesGroup?.items?.[0]?.render?.(setting);
+
+    expect(__icons).toContain("list-plus");
+    expect(__created.some((c) => c.text.includes("No rules yet"))).toBe(true);
+    expect(
+      __created.some((c) => c.tag === "button" && c.text === "New rule" && c.cls.includes("aw-empty-state-button")),
+    ).toBe(true);
+
+    const button = (
+      setting.settingEl as unknown as { querySelector: (s: string) => { __trigger?: (t: string) => void } | null }
+    ).querySelector(".aw-empty-state-button");
+    button?.__trigger?.("click");
+    expect(host.openedRules).toHaveLength(1);
+  });
+
+  it("有规则时列表可见", () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS, rules: [makeRule()] });
+    const tab = makeTab(host);
+    expect((renderRulesList(tab) as unknown as { visible?: boolean }).visible).toBe(true);
+  });
+
+  it("拖拽手柄图标从默认的 lucide-menu 改写为 grip-vertical", async () => {
+    const host = makeHost({ ...DEFAULT_SETTINGS, rules: [makeRule()] });
+    const tab = makeTab(host);
+    const item = renderRulesList(tab).items?.[0];
+    const setting = new Setting(makeStubElement());
+    setting.setName(item?.name ?? "");
+    (setting.settingEl as unknown as { createDiv: (opts: { cls: string }) => unknown }).createDiv({
+      cls: "clickable-icon extra-setting-button mod-drag-handle",
+    });
+    __icons.length = 0;
+    item?.render?.(setting);
+    await Promise.resolve();
+    expect(__icons).toContain("grip-vertical");
   });
 
   it("列表项按优先级从高到低排列，每行有开关与编辑按钮", () => {

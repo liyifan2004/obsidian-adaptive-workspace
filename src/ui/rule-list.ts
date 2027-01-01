@@ -1,4 +1,4 @@
-import { ConfirmationModal, type App, type Setting } from "obsidian";
+import { ConfirmationModal, setIcon, type App, type Setting } from "obsidian";
 import type { Rule } from "../types/rule";
 import { createBadge } from "./ui-kit";
 
@@ -52,6 +52,14 @@ export function decorateRuleRow(setting: Setting, rule: Rule, summary: string, o
       .setTooltip("Edit rule")
       .onClick(() => options.onEdit(rule));
   });
+
+  // Obsidian renders the list reorder handle with `lucide-menu` (three equal
+  // bars, reads like a menu). Swap it for grip-vertical once the framework has
+  // appended the handle; the `.mod-drag-handle` class keeps drag working.
+  queueMicrotask(() => {
+    const handle = setting.settingEl.querySelector<HTMLElement>(".mod-drag-handle");
+    if (handle) setIcon(handle, "grip-vertical");
+  });
 }
 
 /** Medium-severity destructive confirmation with explicit consequences and a 10 s undo. */
@@ -59,7 +67,8 @@ export function confirmDeleteRule(app: App, rule: Rule, onConfirm: () => void): 
   const conditions = plural(rule.conditions.length, "condition");
   const actions = plural(rule.actions.length, "action");
   new ConfirmationModal(app)
-    .addClass("aw-delete-confirm aw-tone-error")
+    .addClass("aw-delete-confirm")
+    .addClass("aw-tone-error")
     .setTitle("Delete rule")
     .setContent(
       `Delete "${rule.name}"? It has ${conditions} and ${actions}. ` +

@@ -182,10 +182,8 @@ describe("DiagnosticsView", () => {
     const view = makeView(makeSnapshot({ evaluateLog: records }));
     await view.onOpen();
 
-    expect(__created.some((c) => c.text === "Evaluate log (last 8 of 12)")).toBe(true);
-    expect(__created.some((c) => c.text === "Show all (12)" && c.cls.includes("aw-text-button"))).toBe(
-      true,
-    );
+    expect(__created.some((c) => c.text === "Evaluate log · 8 of 12")).toBe(true);
+    expect(__created.some((c) => c.text === "Show all" && c.cls.includes("aw-text-button"))).toBe(true);
   });
 
   it("formatDiagnosticsText 保留可报 bug 的原始细节", () => {
@@ -197,12 +195,13 @@ describe("DiagnosticsView", () => {
           { ruleId: "r2", ruleName: "Rule B", priority: 10, enabled: false, matched: false },
         ],
         pluginDesires: conflictDesire(),
-        log: [{ time: 0, level: "info", message: "API probe: tier=full via=window.electron.remote" }],
+        log: [{ time: 0, level: "info", message: "Environment access ready — full capability" }],
       }),
     );
     expect(text).toContain("Rule A [matching]");
     expect(text).toContain("Rule B [not enabled]");
     expect(text).toContain('"Laptop: quiet workspace" wants obsidian-git off');
+    expect(text).toContain("Environment access ready — full capability");
     expect(text).toContain("window.electron.remote");
   });
 
