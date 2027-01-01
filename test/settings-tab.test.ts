@@ -464,7 +464,7 @@ describe("规则区状态与警告", () => {
 });
 
 describe("规则声明式列表", () => {
-  it("用原生 list：addItem / onReorder / onDelete 齐全，空规则时列表隐藏", () => {
+  it("用原生 list：onReorder / onDelete 齐全，空规则时列表隐藏；不再有裸 + addItem", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);
     const list = renderRulesList(tab);
@@ -472,8 +472,7 @@ describe("规则声明式列表", () => {
     expect(list.emptyState).toBeDefined();
     expect(__created.some((c) => c.text.includes("No rules yet"))).toBe(true);
     expect(__icons).toContain("list-plus");
-    expect(list.addItem?.name).toBe("New rule");
-    expect(typeof list.addItem?.action).toBe("function");
+    expect((list as unknown as { addItem?: unknown }).addItem).toBeUndefined();
     expect(typeof list.onReorder).toBe("function");
     expect(typeof list.onDelete).toBe("function");
     expect((list as unknown as { visible?: boolean }).visible).toBe(false);
@@ -489,12 +488,12 @@ describe("规则声明式列表", () => {
     expect(__icons).toContain("list-plus");
     expect(__created.some((c) => c.text.includes("No rules yet"))).toBe(true);
     expect(
-      __created.some((c) => c.tag === "button" && c.text === "New rule" && c.cls.includes("aw-empty-state-button")),
+      __created.some((c) => c.tag === "button" && c.text === "New rule" && c.cls.includes("aw-new-rule-button")),
     ).toBe(true);
 
     const button = (
       setting.settingEl as unknown as { querySelector: (s: string) => { __trigger?: (t: string) => void } | null }
-    ).querySelector(".aw-empty-state-button");
+    ).querySelector(".aw-new-rule-button");
     button?.__trigger?.("click");
     expect(host.openedRules).toHaveLength(1);
   });
@@ -536,13 +535,23 @@ describe("规则声明式列表", () => {
     expect(__icons).not.toContain("arrow-up");
   });
 
-  it("新增规则追加到末尾（优先级低于现有全部规则）", () => {
+  it("有规则时状态区显示同一个 New rule 文字按钮，新增规则追加到末尾（优先级低于现有全部规则）", () => {
     const host = makeHost({
       ...DEFAULT_SETTINGS,
       rules: [makeRule({ id: "a", priority: 30 }), makeRule({ id: "b", priority: 10 })],
     });
     const tab = makeTab(host);
-    renderRulesList(tab).addItem?.action(makeStubElement());
+    const rulesGroup = definitionsOf(tab).find((d) => d.heading === "Rules");
+    const setting = new Setting(makeStubElement());
+    rulesGroup?.items?.[0]?.render?.(setting);
+
+    expect(
+      __created.some((c) => c.tag === "button" && c.text === "New rule" && c.cls.includes("aw-new-rule-button")),
+    ).toBe(true);
+    const button = (
+      setting.settingEl as unknown as { querySelector: (s: string) => { __trigger?: (t: string) => void } | null }
+    ).querySelector(".aw-new-rule-button");
+    button?.__trigger?.("click");
 
     expect(host.openedRules).toHaveLength(1);
     expect(host.openedRules[0]?.priority).toBe(9);
@@ -551,7 +560,13 @@ describe("规则声明式列表", () => {
   it("没有规则时新规则使用默认优先级", () => {
     const host = makeHost({ ...DEFAULT_SETTINGS });
     const tab = makeTab(host);
-    renderRulesList(tab).addItem?.action(makeStubElement());
+    const rulesGroup = definitionsOf(tab).find((d) => d.heading === "Rules");
+    const setting = new Setting(makeStubElement());
+    rulesGroup?.items?.[0]?.render?.(setting);
+    const button = (
+      setting.settingEl as unknown as { querySelector: (s: string) => { __trigger?: (t: string) => void } | null }
+    ).querySelector(".aw-new-rule-button");
+    button?.__trigger?.("click");
 
     expect(host.openedRules[0]?.priority).toBe(10);
   });

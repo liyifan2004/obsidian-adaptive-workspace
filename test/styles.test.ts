@@ -73,10 +73,22 @@ describe("styles.css guards", () => {
     expect(paintsSignal).toBe(true);
   });
 
-  it("窄窗口（≤680px）给 Diagnostics 留出右侧被窗口裁切的空白，文本不再断在窗口边缘", () => {
+  it("窄窗口（≤680px）给 Diagnostics 留出右侧/底部空白，并改成标签在上、值在下的堆叠布局", () => {
     expect(css).toMatch(
-      /@media \(width <= 680px\)\s*\{[^}]*data-type="adaptive-workspace-diagnostics"[^}]*padding-right:\s*48px/,
+      /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*padding-right:\s*var\(--size-4-16\)/,
     );
+    expect(css).toMatch(
+      /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*padding-bottom:\s*var\(--size-4-12\)/,
+    );
+    expect(css).toMatch(
+      /@media \(width <= 680px\)\s*\{[\s\S]*?data-type="adaptive-workspace-diagnostics"[^}]*\.aw-diag-row\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/,
+    );
+  });
+
+  it("New rule 文字按钮命中区高度 ≥24px", () => {
+    const rule = rules.find((r) => r.selector.trim() === ".aw-new-rule-button");
+    const match = rule?.body.match(/min-height:\s*(\d+)px/);
+    expect(Number(match?.[1] ?? 0)).toBeGreaterThanOrEqual(24);
   });
 
   it("Diagnostics 换行用 break-word（普通单词按空格换行，只有长 token 才硬断）", () => {

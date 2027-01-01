@@ -128,7 +128,8 @@ describe("DiagnosticsView", () => {
     expect(__created.some((c) => c.text === "Matching")).toBe(true);
     expect(__created.some((c) => c.text === "Not matching")).toBe(true);
     expect(__created.some((c) => c.text === "Not enabled")).toBe(true);
-    expect(__icons).toEqual(expect.arrayContaining(["check", "x", "circle-slash"]));
+    expect(__created.some((c) => c.text === "Not enabled")).toBe(true);
+    expect(__icons).toEqual(expect.arrayContaining(["check", "circle-minus", "circle-slash"]));
     expect(__created.some((c) => /[✓✕⚠]/.test(c.text))).toBe(false);
   });
 

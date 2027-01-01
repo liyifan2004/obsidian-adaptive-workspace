@@ -293,10 +293,6 @@ export class AdaptiveSettingTab extends PluginSettingTab {
       visible: settings.rules.length > 0,
       items,
       emptyState: createRuleEmptyState(),
-      addItem: {
-        name: "New rule",
-        action: () => this.host.openRuleEditor(this.newRule(settings)),
-      },
       onReorder: (oldIndex, newIndex) => {
         const previousRules = settings.rules;
         const next = reorderRules(settings.rules, oldIndex, newIndex);
@@ -513,28 +509,27 @@ export class AdaptiveSettingTab extends PluginSettingTab {
     const summary = settings.enabled
       ? `Current environment: ${this.host.getEnvironmentSummary() ?? "Not evaluated yet"}`
       : "Adaptive workspace is disabled — rules are not evaluated.";
-    body.createDiv({ cls: "aw-env-summary", text: summary });
 
     if (settings.rules.length === 0) {
+      body.createDiv({ cls: "aw-env-summary", text: summary });
       const empty = body.createDiv({ cls: "aw-empty-state" });
       const iconEl = empty.createSpan({ cls: "aw-empty-state-icon" });
       setIcon(iconEl, "list-plus");
       empty.createSpan({ text: RULE_EMPTY_STATE_TEXT, cls: "aw-empty-state-text" });
-      const button = empty.createEl("button", {
-        text: "New rule",
-        cls: "aw-empty-state-button mod-cta",
-        attr: { type: "button" },
-      });
-      button.addEventListener("click", () => this.host.openRuleEditor(this.newRule(settings)));
+      this.createNewRuleButton(empty, settings);
       return;
     }
 
-    body.createDiv({
+    const head = body.createDiv({ cls: "aw-rule-status-head" });
+    const textColumn = head.createDiv({ cls: "aw-rule-status-text" });
+    textColumn.createDiv({ cls: "aw-env-summary", text: summary });
+    textColumn.createDiv({
       cls: "aw-rule-hint",
       text:
         "Rules are checked from top to bottom. When two rules conflict, the higher rule wins — " +
         "drag a rule by its handle to reorder.",
     });
+    this.createNewRuleButton(head, settings);
 
     const warnings = this.host.getEvaluationWarnings();
     if (warnings.length > 0) {
@@ -548,6 +543,15 @@ export class AdaptiveSettingTab extends PluginSettingTab {
         },
       });
     }
+  }
+
+  private createNewRuleButton(parent: HTMLElement, settings: Settings): void {
+    const button = parent.createEl("button", {
+      text: "New rule",
+      cls: "aw-new-rule-button mod-cta",
+      attr: { type: "button" },
+    });
+    button.addEventListener("click", () => this.host.openRuleEditor(this.newRule(settings)));
   }
 
   private async deleteRule(rule: Rule): Promise<void> {

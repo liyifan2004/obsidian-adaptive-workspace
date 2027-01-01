@@ -21,7 +21,10 @@ function makeHost(): RuleEditorHost {
     conditionRegistry: conditions,
     actionRegistry: actions,
     listPlugins: () => [{ id: "example-plugin", name: "Example" }],
-    listCommands: () => [{ id: "workspace:new-tab", name: "New tab" }],
+    listCommands: () => [
+      { id: "workspace:new-tab", name: "New tab" },
+      { id: "workspace:toggle-stacked-tabs", name: "Toggle stacked tabs" },
+    ],
     testRule: () => ({ evaluated: false, conditionsMatched: false, conditions: [] }),
   };
 }
@@ -115,6 +118,30 @@ describe("RuleEditorModal", () => {
         (c) => c.text === "Command: workspace:toggle-stacked-tabs" && c.cls === "aw-target-button-label",
       ),
     ).toBe(true);
+    // 默认 Trigger 是 run once：给正向确认（info），不能再说 "prefer the run-once trigger"
+    expect(__created.some((c) => c.text.includes("This is a toggle command — it runs once when the rule activates."))).toBe(true);
+    expect(__created.some((c) => c.cls.includes("aw-tone-info"))).toBe(true);
+    expect(__created.some((c) => c.text.includes("prefer"))).toBe(false);
+  });
+
+  it("toggle 命令切到 onEvaluate 时才显示 warning 告警（与控件状态一致）", () => {
+    const modal = new RuleEditorModal(
+      {} as never,
+      makeHost(),
+      makeRule({
+        actions: [
+          { type: "executeCommand", target: "workspace:toggle-stacked-tabs", trigger: "onEvaluate" },
+        ],
+      }),
+      () => undefined,
+    );
+    modal.onOpen();
+
+    expect(
+      __created.some((c) => c.text.includes("This toggle command runs on every matching evaluation")),
+    ).toBe(true);
+    expect(__created.some((c) => c.cls.includes("aw-tone-warning"))).toBe(true);
+    expect(__created.some((c) => c.text.includes("it runs once"))).toBe(false);
   });
 
   it("移除条件 / 动作的按钮用 minus 图标，不占用整条规则删除（x）的语义", () => {

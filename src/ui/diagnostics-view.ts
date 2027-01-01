@@ -422,7 +422,7 @@ export class DiagnosticsView extends ItemView {
       } else if (match.matched) {
         row(el, "Matching", match.ruleName, { tone: "success", icon: "check" });
       } else {
-        row(el, "Not matching", match.ruleName, { icon: "x" });
+        row(el, "Not matching", match.ruleName, { icon: "circle-minus" });
       }
     }
     for (const conflict of collectConflicts(snapshot.pluginDesires)) {

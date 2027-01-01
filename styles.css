@@ -184,6 +184,29 @@
   padding: var(--size-4-2) 0;
 }
 
+.aw-rule-status-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.aw-rule-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.aw-new-rule-button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: var(--size-4-1) var(--size-4-3);
+}
+
+.aw-new-rule-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
 .aw-empty-state-icon {
   flex: 0 0 auto;
   color: var(--text-muted);
@@ -200,6 +223,10 @@
 
 .aw-empty-state-button {
   flex: 0 0 auto;
+}
+
+.aw-toggle-hint:empty {
+  display: none;
 }
 
 .setting-item-description .aw-callout {
@@ -322,7 +349,7 @@
 }
 
 .aw-cond-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.85fr) minmax(0, 1.15fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 0.8fr) minmax(0, 1.45fr) auto;
 }
 
 .aw-action-grid {
@@ -455,8 +482,24 @@
   display: none;
 }
 
+.aw-rule-editor .setting-item.is-invalid .setting-item-control {
+  flex-wrap: wrap;
+  max-width: 60%;
+}
+
 .aw-rule-editor .setting-item-error {
+  display: flex;
+  flex: 0 1 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-1);
+  width: 100%;
   color: var(--aw-tone, var(--text-error));
+  text-align: left;
+}
+
+.aw-rule-editor .setting-item-error:empty {
+  display: none;
 }
 
 .aw-rule-editor .modal-button-container {
@@ -532,8 +575,8 @@
 
 .aw-diag-row {
   display: grid;
-  grid-template-columns: minmax(8ch, 34%) minmax(0, 1fr);
-  gap: var(--size-4-1) var(--size-4-3);
+  grid-template-columns: minmax(8ch, 48%) minmax(0, 1fr);
+  gap: var(--size-4-1) var(--size-4-2);
   min-width: 0;
   padding: var(--size-4-1) 0 var(--size-4-1) var(--size-4-2);
   border-left: 3px solid transparent;
@@ -547,7 +590,13 @@
    gutter on narrow windows so Diagnostics text wraps inside the viewport. */
 @media (width <= 680px) {
   .workspace-leaf-content[data-type="adaptive-workspace-diagnostics"] .view-content {
-    padding-right: 48px;
+    padding-right: var(--size-4-16);
+    padding-bottom: var(--size-4-12);
+  }
+
+  .workspace-leaf-content[data-type="adaptive-workspace-diagnostics"] .aw-diag-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--size-4-1);
   }
 }
 
@@ -563,6 +612,11 @@
   gap: var(--size-4-1);
   min-width: 0;
   font-weight: var(--font-semibold);
+  overflow-wrap: break-word;
+}
+
+.aw-diag-label > span {
+  min-width: 0;
   overflow-wrap: break-word;
 }
 

@@ -456,18 +456,32 @@ export class RuleEditorModal extends Modal {
           triggerDropdown,
           v === "onEvaluate" ? "Run on every matching evaluation" : "Run once when rule activates",
         );
+        renderToggleHint();
       });
 
-      if (action.target) {
+      const hintHost = row.createDiv({ cls: "aw-toggle-hint" });
+      const renderToggleHint = (): void => {
+        hintHost.empty();
+        if (!action.target) return;
         const command = this.host.listCommands().find((c) => c.id === action.target);
-        if (command && isLikelyToggleCommand(command.id, command.name)) {
-          createCallout(row, {
+        if (!command || !isLikelyToggleCommand(command.id, command.name)) return;
+        if (action.trigger === "onEvaluate") {
+          createCallout(hintHost, {
             tone: "warning",
             icon: "alert-triangle",
-            body: "This looks like a toggle command — prefer the run-once trigger.",
+            body:
+              "This toggle command runs on every matching evaluation — prefer " +
+              "“Run once when rule activates” to avoid flapping.",
+          });
+        } else {
+          createCallout(hintHost, {
+            tone: "info",
+            icon: "info",
+            body: "This is a toggle command — it runs once when the rule activates.",
           });
         }
-      }
+      };
+      renderToggleHint();
     } else {
       targetCell.createSpan({ text: "No target needed", cls: "aw-muted-text" });
     }
