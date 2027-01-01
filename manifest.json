@@ -1,7 +1,7 @@
 {
 	"id": "adaptive-workspace",
 	"name": "Adaptive Workspace",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"minAppVersion": "1.13.0",
 	"description": "Automatically adapt your workspace based on display, window, and environment.",
 	"author": "liyifan2004",
