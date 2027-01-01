@@ -104,17 +104,20 @@ interface Rule {
 
 ## 9. 设置 UI
 
-- 主页：总开关、Run commands on startup、**Display Identity 列表**（每屏：Auto/Internal/External 下拉 + id/size/当前检测方式）、启发式横幅警告、规则列表（名称/摘要/优先级/启停/编辑/删除）、New rule、Open Diagnostics、Evaluate now。
-- Rule Editor（Modal）：名称、条件行（schema 驱动）、AND/OR、动作行（插件/命令选择器 + trigger）、priority、enabled、Save/Cancel、删除二次确认（写明对象与后果）。
+- 主页声明式分组：开场说明、总开关、Run commands on startup、**Display Identity 列表**（每屏：解析值徽章 + 检测方式 + Auto/Internal/External 下拉）、共享 callout 警告、规则状态区（环境摘要 + 规则警告 + Open diagnostics）、规则列表、Diagnostics 行（Open diagnostics / Evaluate now + 上次评估状态）。
+- 规则列表使用声明式 `type: "list"`：原生空态、列表头 + 按钮新增、拖拽手柄重排（Alt+↑/↓ 键盘重排）、Delete/Backspace 删除（接二次确认 + 10 秒撤销 Notice）。行内状态徽章区分「命中当前环境」与「规则启用」；列表顺序即优先级顺序（`utils/rule-order.ts` 的 `reorderRules`）。
+- Rule Editor（Modal）：名称、AND/OR、条件网格（Type/Property/Operator/Value 固定列 + 表头）、动作网格（Action/Target/Trigger）、enabled、Test against current environment 预览、字段级内联错误 + 底部跨行错误、Save/Cancel。
+- 视觉原语集中在 `ui/ui-kit.ts`：语义 tone（success/warning/error/info/muted）、callout、徽章、字段错误；图标一律 `setIcon` + lucide。
 
 ## 10. Diagnostics（MVP 一等组成部分）
 
-- **Display**：ID、Internal/External/Unknown、**Detection method**、Bounds、Resolution、Scale Factor。
-- **Window**：Bounds、State、Maximized、Fullscreen、**Spanning**、**Matched by**（如 Intersection Area / Electron getDisplayMatching / DOM fallback）。
-- **Obsidian**：Vault、Theme、Active File、能力等级（full/degraded/limited）+ 各内部 API 探测结果。
-- **Rules**：Matched ✓/✕、Priority、冲突（winner/overridden）。
-- **Managed Plugins**：Current State、Desired State、Last Action、Error。
-- **Evaluate log**：最近 50 次记录 + "Evaluate now" 按钮。
+- **头部**：标题 + Evaluate now / Copy diagnostics（纯文本快照）。
+- **Summary**：当前环境、命中的规则、冲突数、受管插件与错误数、上次评估摘要、非 full 能力等级警告。
+- **Machine details（默认折叠）**：Capability（能力等级 + 内部 API 探测）、Display（身份/检测方式/Bounds/Resolution/Scale Factor）、Window（Bounds/State/Maximized/Fullscreen/Spanning/Matched by）、Obsidian（Vault/Theme/Active File）；内部值映射为人话，原始值放 tooltip。
+- **Rules**：Matching / Not matching / Not enabled 三态（图标 + 语义色）与冲突句子。
+- **Managed Plugins**：Current / Desired / Last action / Error。
+- **Evaluate log**：最近 8 条（可展开全部，标题写明总数），冲突详情只在 Rules 渲染一次。
+- **Plugin log**：相同日志聚合为一条（次数 + 时间范围），级别用徽章 + 图标，可展开全部。
 
 ## 11. 持久化
 
@@ -127,12 +130,12 @@ src/
 ├── main.ts                  # 接线层
 ├── config.ts                # 常量集中
 ├── types/  rule.ts condition.ts action.ts environment.ts settings.ts
-├── core/   internal-api.ts geometry.ts environment-detector.ts rule-engine.ts state-manager.ts action-executor.ts
+├── core/   internal-api.ts geometry.ts environment-detector.ts rule-engine.ts state-manager.ts action-executor.ts rule-description.ts rule-validation.ts
 ├── conditions/  display-condition.ts window-condition.ts condition-registry.ts
 ├── actions/     plugin-action.ts command-action.ts action-registry.ts
-├── ui/     settings-tab.ts rule-list.ts rule-editor.ts diagnostics-view.ts pickers.ts
-└── utils/  debounce.ts logging.ts
-test/       # vitest：engine / diff / 边沿 / migration / geometry / debounce
+├── ui/     settings-tab.ts rule-list.ts rule-editor.ts diagnostics-view.ts pickers.ts ui-kit.ts diagnostics-format.ts
+└── utils/  debounce.ts logging.ts rule-order.ts
+test/       # vitest：engine / diff / 边沿 / migration / geometry / debounce / styles 守卫
 ```
 
 分层：detector（副作用）→ rule-engine（纯函数）→ state-manager（边沿与台账）→ action-executor（副作用）。纯函数层可单测。

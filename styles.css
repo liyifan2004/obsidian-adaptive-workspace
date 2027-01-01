@@ -1,6 +1,153 @@
-/* Adaptive Workspace — minimal, native-looking styles. */
+/* Adaptive Workspace — native-looking styles built on Obsidian variables. */
 
-/* Settings: custom blocks in declarative definitions take the full row width. */
+/* ---------------- shared visual language ---------------- */
+
+.aw-tone-success {
+  --aw-tone: var(--text-success);
+}
+
+.aw-tone-warning {
+  --aw-tone: var(--text-warning);
+}
+
+.aw-tone-error {
+  --aw-tone: var(--text-error);
+}
+
+.aw-tone-info {
+  --aw-tone: var(--text-accent);
+}
+
+.aw-tone-muted {
+  --aw-tone: var(--text-faint);
+}
+
+/* Obsidian's semantic colours are tuned for dark surfaces. On light surfaces
+   they fall below WCAG AA (green 2.1:1, orange 2.4:1, red 4.2:1), so use
+   darker tokens on light themes and a lighter red on dark badges. */
+.theme-light .aw-tone-success {
+  --aw-tone: #055e28;
+}
+
+.theme-light .aw-tone-warning {
+  --aw-tone: #8f4600;
+}
+
+.theme-light .aw-tone-error {
+  --aw-tone: #b32438;
+}
+
+.theme-dark .aw-tone-error {
+  --aw-tone: #ff7a7e;
+}
+
+.aw-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  --icon-size: var(--icon-s);
+  --icon-stroke: var(--icon-s-stroke-width);
+}
+
+.aw-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: var(--size-4-2);
+  padding: 0 var(--size-4-1);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+.aw-badge-success {
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
+}
+
+.aw-badge-warning {
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
+}
+
+.aw-badge-error {
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
+}
+
+.aw-badge-info {
+  color: var(--aw-tone);
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
+}
+
+.aw-badge-muted {
+  color: var(--text-muted);
+  background-color: color-mix(in srgb, var(--text-muted) 10%, transparent);
+}
+
+.aw-text-button {
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+  cursor: var(--cursor);
+}
+
+.aw-text-button:hover {
+  color: var(--text-accent-hover);
+  background-color: var(--background-modifier-hover);
+}
+
+.aw-text-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.aw-callout {
+  border-left: 3px solid var(--aw-tone, var(--text-warning));
+  border-radius: var(--radius-s);
+  padding: var(--size-4-2) var(--size-4-3);
+  margin: var(--size-4-2) 0;
+  background-color: color-mix(in srgb, var(--aw-tone, var(--text-warning)) 10%, transparent);
+  font-size: var(--font-ui-small);
+}
+
+.aw-callout-title {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.aw-callout-icon {
+  color: var(--aw-tone, var(--text-warning));
+}
+
+.aw-callout-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+}
+
+.aw-callout-body {
+  color: var(--text-muted);
+  margin-top: var(--size-4-1);
+}
+
+.aw-callout-action {
+  margin-left: auto;
+}
+
+/* ---------------- settings: custom full-width blocks ---------------- */
+
 .setting-item.aw-block-setting {
   display: block;
 }
@@ -18,150 +165,538 @@
 
 .aw-desc {
   color: var(--text-muted);
+  margin: 0;
+}
+
+.aw-intro {
+  color: var(--text-normal);
 }
 
 .aw-empty {
   color: var(--text-muted);
-  padding: 8px 0;
+  padding: var(--size-4-2) 0;
 }
 
-/* Settings: unverified display detection callout (hairline + weight only). */
-.aw-callout {
-  border-left: 2px solid var(--text-muted);
-  padding: 4px 0 4px 12px;
-  margin: 8px 0;
+.aw-empty-state {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) 0;
+}
+
+.aw-rule-status-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.aw-rule-status-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.aw-new-rule-button {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: var(--size-4-1) var(--size-4-3);
+}
+
+.aw-new-rule-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.aw-empty-state-icon {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+
+  --icon-size: var(--icon-m);
+}
+
+.aw-empty-state-text {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
 
-.aw-callout-title {
-  font-weight: 600;
-  color: var(--text-normal);
+.aw-empty-state-button {
+  flex: 0 0 auto;
 }
 
-/* Rule list badges */
-.aw-badge {
-  margin-left: 8px;
-  padding: 1px 6px;
-  border-radius: var(--radius-s);
-  font-size: var(--font-ui-smaller);
-  font-weight: 600;
-  vertical-align: middle;
+.aw-toggle-hint:empty {
+  display: none;
 }
 
-.aw-badge-active {
-  color: var(--text-normal);
-  border: 1px solid var(--text-normal);
+.setting-item-description .aw-callout {
+  margin: var(--size-4-2) 0 0;
 }
 
-.aw-badge-priority {
-  color: var(--text-muted);
-  border: 1px solid var(--background-modifier-border);
+.setting-group.aw-rule-list {
+  margin-top: var(--size-4-3);
 }
 
-.aw-rule-matched {
-  border-left: 2px solid var(--text-success);
-  padding-left: 8px;
+.setting-group.aw-rule-list .setting-item-heading {
+  min-height: 0;
+  margin-bottom: var(--size-4-1);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 .aw-env-summary {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
-  margin: 4px 0 8px;
+  margin: 0 0 var(--size-4-1);
 }
 
-.aw-undo {
-  margin-left: 8px;
+.aw-rule-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin: 0 0 var(--size-4-2);
 }
 
-/* Rule editor modal */
+.aw-eval-status {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  margin-top: var(--size-4-1);
+}
+
+/* ---------------- rules list ---------------- */
+
+.aw-rule-summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Specificity must beat Obsidian's `.setting-group .setting-item:not(...)`
+   card rules (0,3,0), which reset border/padding and would hide the match bar.
+   box-shadow draws inside the row, so the bar survives card clipping too. */
+.setting-group .setting-item.aw-rule-matched:not(.setting-item-heading) {
+  box-shadow: inset 3px 0 0 var(--aw-tone);
+  padding-left: calc(var(--setting-items-padding-x, var(--size-4-4)) + var(--size-4-2));
+  background-color: color-mix(in srgb, var(--aw-tone) 10%, transparent);
+}
+
+.setting-group .setting-item.aw-rule-disabled:not(.setting-item-heading) .setting-item-name {
+  color: var(--text-muted);
+}
+
+.setting-group .setting-item.aw-rule-disabled:not(.setting-item-heading) .aw-rule-summary {
+  color: var(--text-faint);
+}
+
+.aw-undo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.aw-undo-button {
+  flex: 0 0 auto;
+  margin: 0;
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+  font-size: var(--font-ui-smaller);
+}
+
+/* ---------------- rule editor modal ---------------- */
+
 .aw-rule-editor {
   min-width: min(640px, 92vw);
   max-width: 92vw;
 }
 
+.aw-rule-editor.aw-modal-covered {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.aw-delete-confirm.aw-tone-error {
+  --aw-tone: #b32438;
+}
+
+.aw-delete-confirm button.mod-destructive.mod-cta {
+  background-color: var(--aw-tone);
+  color: var(--text-on-accent);
+}
+
+.aw-delete-confirm button.mod-destructive.mod-cta:hover {
+  background-color: color-mix(in srgb, var(--aw-tone) 88%, var(--text-normal));
+}
+
+.aw-rule-editor .aw-field-row .setting-item-control {
+  flex: 0 1 60%;
+}
+
 .aw-rule-name-input {
-  width: 320px;
+  width: 100%;
   max-width: 100%;
 }
 
-.aw-rows .aw-row {
-  padding: 2px 0;
+.aw-rule-editor .setting-item.aw-tone-error .aw-rule-name-input,
+.aw-rule-name-input[aria-invalid="true"] {
+  border-color: var(--aw-tone, var(--text-error));
+  box-shadow: 0 0 0 1px var(--aw-tone, var(--text-error));
+}
+
+.aw-editor-grid {
+  display: grid;
+  gap: var(--size-4-2);
+  align-items: center;
+}
+
+.aw-cond-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 0.8fr) minmax(0, 1.45fr) auto;
+}
+
+.aw-action-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+}
+
+.aw-trigger-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+}
+
+.aw-trigger-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.aw-trigger-label {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.aw-grid-header {
+  padding: var(--size-4-1) 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+
+.aw-cell {
+  min-width: 0;
+}
+
+.aw-cell select,
+.aw-cell input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.aw-cell select {
+  text-overflow: ellipsis;
+}
+
+.aw-cell-remove {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.aw-target-button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.aw-target-button-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
+.aw-muted-text {
+  color: var(--text-faint);
+  font-size: var(--font-ui-small);
+}
+
+.aw-row {
+  padding: var(--size-4-1) 0;
+}
+
+.aw-row .aw-callout {
+  margin: var(--size-4-2) 0 0;
+}
+
+.aw-editor-test-row {
+  display: flex;
+  justify-content: flex-start;
+  margin: var(--size-4-2) 0;
+}
+
+.aw-test-result {
+  margin: var(--size-4-2) 0;
+}
+
+.aw-test-result:empty {
+  display: none;
+}
+
+.aw-test-condition {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-1);
+  color: var(--text-muted);
+}
+
+.aw-test-condition-icon {
+  color: var(--aw-tone);
+}
+
+.aw-inline-error {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-4-1) 0;
+  color: var(--aw-tone, var(--text-error));
+  font-size: var(--font-ui-small);
+}
+
+.aw-inline-error-icon {
+  display: inline-flex;
+  margin-right: var(--size-4-1);
+  color: var(--aw-tone, var(--text-error));
+  vertical-align: middle;
 }
 
 .aw-error {
-  color: var(--text-normal);
-  font-size: var(--font-ui-small);
-  padding: 4px 0;
+  margin: var(--size-4-2) 0;
 }
 
-.aw-error:not(:empty) {
-  border-left: 2px solid var(--text-error);
-  padding-left: 8px;
+.aw-error:empty {
+  display: none;
 }
 
-/* Diagnostics */
-.aw-diag-row {
+.aw-rule-editor .setting-item.is-invalid .setting-item-control {
+  flex-wrap: wrap;
+  max-width: 60%;
+}
+
+.aw-rule-editor .setting-item-error {
+  display: flex;
+  flex: 0 1 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--size-4-1);
+  width: 100%;
+  color: var(--aw-tone, var(--text-error));
+  text-align: left;
+}
+
+.aw-rule-editor .setting-item-error:empty {
+  display: none;
+}
+
+.aw-rule-editor .modal-button-container {
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-4);
+}
+
+/* ---------------- diagnostics view ---------------- */
+
+.aw-diag-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
+}
+
+.aw-diag-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.aw-diag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  max-width: 100%;
+}
+
+.aw-diag-actions button {
+  max-width: 100%;
+}
+
+.aw-diag-button {
+  font-size: var(--font-ui-small);
+}
+
+.aw-diag-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-4);
+}
+
+.aw-diag-heading {
+  margin: var(--size-4-3) 0 var(--size-4-1);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.aw-diag-section-header .aw-diag-heading {
+  margin: 0;
+}
+
+.aw-diag-details {
+  margin: var(--size-4-2) 0;
+}
+
+.aw-diag-summary {
+  padding: var(--size-4-1) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: var(--cursor);
+}
+
+.aw-diag-summary:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.aw-diag-details[open] > .aw-diag-summary {
+  color: var(--text-normal);
+}
+
+.aw-diag-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--size-4-1);
   min-width: 0;
-  padding: 3px 0;
+  padding: var(--size-4-1) 0 var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid transparent;
   border-bottom: 1px solid var(--background-modifier-border);
   font-size: var(--font-ui-small);
+  line-height: var(--line-height-tight);
+}
+
+/* Obsidian keeps the right sidebar at its 300px width on windows narrower
+   than ~680px, so the pane extends past the window edge. Reserve the clipped
+   gutter on narrow windows so Diagnostics text wraps inside the viewport. */
+@media (width <= 680px) {
+  .workspace-leaf-content[data-type="adaptive-workspace-diagnostics"] .view-content {
+    padding-right: var(--size-4-16);
+    padding-bottom: var(--size-4-12);
+  }
+
+}
+
+.aw-diag-row.aw-tone-success,
+.aw-diag-row.aw-tone-warning,
+.aw-diag-row.aw-tone-error {
+  border-left-color: var(--aw-tone);
 }
 
 .aw-diag-label {
-  font-weight: 600;
-  flex: 0 1 auto;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  min-width: 0;
+  font-weight: var(--font-semibold);
+  overflow-wrap: break-word;
+}
+
+.aw-diag-label > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.aw-diag-icon {
+  flex: 0 0 auto;
+  width: var(--icon-s);
+  height: var(--icon-s);
+  color: var(--aw-tone, var(--text-muted));
 }
 
 .aw-diag-value {
-  color: var(--text-muted);
-  flex: 1 1 8ch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1);
   min-width: 0;
-  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  overflow-wrap: break-word;
 }
 
-.aw-ok {
-  border-left: 2px solid var(--text-success);
-  padding-left: 6px;
+.aw-diag-value > span {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.aw-ok .aw-diag-value {
+.aw-tone-success .aw-diag-value,
+.aw-tone-warning .aw-diag-value,
+.aw-tone-error .aw-diag-value {
   color: var(--text-normal);
-  font-weight: 600;
 }
 
-.aw-warn .aw-diag-value,
-.aw-diag-row.aw-warn .aw-diag-value {
-  color: var(--text-normal);
-  font-weight: 600;
+.aw-diag-value .aw-badge {
+  margin-left: 0;
+  margin-right: var(--size-4-1);
 }
 
-.aw-diag-row.aw-error .aw-diag-value {
-  color: var(--text-normal);
-  font-weight: 600;
-}
+/* ---------------- suggest modal pickers ---------------- */
 
-/* SuggestModal pickers */
 .aw-pick-title {
-  font-weight: 600;
+  font-weight: var(--font-semibold);
 }
 
 .aw-pick-id {
-  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
 
 .aw-pick-desc {
-  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
 }
 
-.aw-pick-warn {
+.aw-pick-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  color: var(--aw-tone);
   font-size: var(--font-ui-smaller);
-  font-weight: 600;
+}
+
+.aw-pick-warning-icon {
+  color: var(--aw-tone);
+}
+
+.aw-pick-summary {
+  display: none;
+}
+
+.aw-pick-summary-visible {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--aw-tone);
+  font-size: var(--font-ui-smaller);
+}
+
+.aw-pick-summary-icon {
+  color: var(--aw-tone);
 }

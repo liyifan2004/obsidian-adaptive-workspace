@@ -18,9 +18,11 @@ import { ActionExecutor } from "./core/action-executor";
 import { StateManager } from "./core/state-manager";
 import {
   evaluateRules,
+  testRuleAgainstState,
   type EvaluationResult,
   type PluginDesireInfo,
   type RuleMatchInfo,
+  type RuleTestResult,
 } from "./core/rule-engine";
 import { ConditionRegistry } from "./conditions/condition-registry";
 import { displayConditionDef } from "./conditions/display-condition";
@@ -28,7 +30,7 @@ import { windowConditionDef } from "./conditions/window-condition";
 import { ActionRegistry } from "./actions/action-registry";
 import { enablePluginActionDef, disablePluginActionDef } from "./actions/plugin-action";
 import { executeCommandActionDef } from "./actions/command-action";
-import { AdaptiveSettingTab, type SettingsTabHost } from "./ui/settings-tab";
+import { AdaptiveSettingTab, createNewRule, type SettingsTabHost } from "./ui/settings-tab";
 import { RuleEditorModal, type RuleEditorHost } from "./ui/rule-editor";
 import {
   DiagnosticsView,
@@ -36,6 +38,8 @@ import {
   type DiagnosticsSnapshot,
 } from "./ui/diagnostics-view";
 import type { Rule } from "./types/rule";
+import type { EvaluateRecord } from "./core/state-manager";
+import { windowStateLabel } from "./ui/diagnostics-format";
 
 export default class AdaptiveWorkspacePlugin
   extends Plugin
@@ -75,7 +79,14 @@ export default class AdaptiveWorkspacePlugin
 
     this.api = new InternalApi(this.app);
     const probe = this.api.probe();
-    this.log.info(`API probe: tier=${this.api.capabilityTier()} via=${probe.via}`);
+    const tier = this.api.capabilityTier();
+    const tierText =
+      tier === "full"
+        ? "full capability"
+        : tier === "limited"
+          ? "limited capability (some actions are unavailable)"
+          : "degraded capability (using the page-based fallback)";
+    this.log.info(`Environment access ready — ${tierText}`);
     for (const note of probe.notes) this.log.warn(note);
 
     this.detector = new EnvironmentDetector(
@@ -122,6 +133,14 @@ export default class AdaptiveWorkspacePlugin
       id: "open-diagnostics",
       name: "Open environment diagnostics",
       callback: () => void this.openDiagnostics(),
+    });
+    this.addCommand({
+      id: "new-rule",
+      name: "New rule",
+      callback: () => this.openRuleEditor(createNewRule(this.pluginSettings.rules)),
+    });
+    this.addRibbonIcon("activity", "Open environment diagnostics", () => {
+      this.openDiagnostics();
     });
 
     this.registerView(VIEW_TYPE_DIAGNOSTICS, (leaf) => new DiagnosticsView(leaf, this));
@@ -257,6 +276,18 @@ export default class AdaptiveWorkspacePlugin
     return this.lastResult?.warnings ?? [];
   }
 
+  getLastEvaluation(): EvaluateRecord | null {
+    const log = this.stateManager.getEvaluateLog();
+    return log.length > 0 ? (log[log.length - 1] ?? null) : null;
+  }
+
+  testRule(rule: Rule): RuleTestResult {
+    if (!this.lastState) {
+      return { evaluated: false, conditionsMatched: false, conditions: [] };
+    }
+    return testRuleAgainstState(rule, this.lastState, this.conditionRegistry);
+  }
+
   getEnvironmentSummary(): string | null {
     const state = this.lastState;
     if (!state) return null;
@@ -267,7 +298,7 @@ export default class AdaptiveWorkspacePlugin
       display.id === -1
         ? "no display"
         : `${display.label} · ${display.identity}${unverified ? " (unverified)" : ""}`;
-    return `${displayText} · Window: ${state.window.state}`;
+    return `${displayText} · Window: ${windowStateLabel(state.window.state)}`;
   }
 
   /* ---------------- UI host: diagnostics ---------------- */

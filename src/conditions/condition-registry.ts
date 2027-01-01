@@ -12,6 +12,8 @@ export interface ConditionPropertyDef {
   operators: Operator[];
   defaultOperator: Operator;
   defaultValue: string | number | boolean;
+  /** Human-readable current value from the environment snapshot (editor preview). */
+  read(state: EnvironmentState): string;
 }
 
 export interface ConditionDef {

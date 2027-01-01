@@ -2,9 +2,12 @@ import {
   Notice,
   PluginSettingTab,
   Setting,
+  setIcon,
   type App,
   type Plugin,
+  type SettingDefinition,
   type SettingDefinitionItem,
+  type SettingDefinitionList,
 } from "obsidian";
 import type { Settings, DisplayIdentitySetting } from "../types/settings";
 import type { Rule } from "../types/rule";
@@ -13,8 +16,12 @@ import type { ConditionRegistry } from "../conditions/condition-registry";
 import type { ActionRegistry } from "../actions/action-registry";
 import type { RuleMatchInfo } from "../core/rule-engine";
 import type { CommandLike, PluginManifestLike } from "../core/internal-api";
-import { renderRuleList } from "./rule-list";
-import { moveRule } from "../utils/rule-order";
+import type { EvaluateRecord } from "../core/state-manager";
+import { summarizeRule } from "../core/rule-description";
+import { confirmDeleteRule, decorateRuleRow } from "./rule-list";
+import { createBadge, createCallout } from "./ui-kit";
+import { formatEvaluationSummary } from "./diagnostics-format";
+import { orderedRules, reorderRules } from "../utils/rule-order";
 
 export interface DisplayRowInfo {
   id: number;
@@ -41,13 +48,18 @@ export interface SettingsTabHost {
   getRuleMatches(): readonly RuleMatchInfo[];
   getEnvironmentSummary(): string | null;
   getEvaluationWarnings(): readonly string[];
+  /** Most recent evaluation record, used for the inline "last evaluated" status. */
+  getLastEvaluation(): EvaluateRecord | null;
 }
+
+const INTRO_TEXT =
+  "Automatically adapt your Obsidian workspace based on your display, window, and environment.";
 
 function newRuleId(): string {
   return `rule-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function createDefaultRule(): Rule {
+export function createDefaultRule(priority = 10): Rule {
   return {
     id: newRuleId(),
     name: "New rule",
@@ -57,19 +69,53 @@ export function createDefaultRule(): Rule {
     ],
     conditionLogic: "AND",
     actions: [{ type: "enablePlugin", target: "" }],
-    priority: 10,
+    priority,
   };
 }
 
+/** New rules go to the bottom: lowest priority, so existing rules keep winning. */
+export function createNewRule(rules: readonly Rule[]): Rule {
+  const lowest = rules.reduce(
+    (min, rule) => Math.min(min, rule.priority),
+    Number.POSITIVE_INFINITY,
+  );
+  return createDefaultRule(Number.isFinite(lowest) ? lowest - 1 : 10);
+}
+
+const RULE_EMPTY_STATE_TEXT =
+  "No rules yet. A rule combines display or window conditions with actions to adapt your workspace automatically.";
+
+function createRuleEmptyState(): DocumentFragment {
+  return createFragment((fragment) => {
+    const row = fragment.createDiv({ cls: "aw-empty-state" });
+    const iconEl = row.createSpan({ cls: "aw-empty-state-icon" });
+    setIcon(iconEl, "list-plus");
+    row.createSpan({ text: RULE_EMPTY_STATE_TEXT, cls: "aw-empty-state-text" });
+  });
+}
+
 const DETECTION_LABEL: Record<DisplayDetectionMethod, string> = {
-  manual: "manual mapping",
-  "electron-flag": "Electron internal flag",
-  "heuristic-primary": "heuristic (unverified) — please set manually",
-  unresolved: "unresolved — please set manually",
+  manual: "set manually",
+  "electron-flag": "reported by Electron",
+  "heuristic-primary": "heuristic (unverified)",
+  unresolved: "unresolved",
 };
+
+function isUnverified(method: DisplayDetectionMethod): boolean {
+  return method === "heuristic-primary" || method === "unresolved";
+}
+
+/** Unresolved dot in the display row badge, in the same words as the environment summary. */
+function identityLabel(display: DisplayRowInfo): string {
+  return `${display.identity}${isUnverified(display.detectionMethod) ? " (unverified)" : ""}`;
+}
+
+/** Keyed declarative item — Obsidian reuses rows by `id` when re-rendering a list. */
+type KeyedSettingDefinition = SettingDefinition & { id?: string };
 
 export class AdaptiveSettingTab extends PluginSettingTab {
   private lastEvaluationSignature: string | null = null;
+  private evaluateStatusEl: HTMLElement | null = null;
 
   /**
    * 把声明式定义里的自定义内容做成占满整行的块。
@@ -112,23 +158,38 @@ export class AdaptiveSettingTab extends PluginSettingTab {
   override getSettingDefinitions(): SettingDefinitionItem[] {
     return [
       {
-        // 开场说明段。官方类型 `SettingDefinitionItem` 允许顶层就是一条含
-        // `render` 的定义（`SettingDefinition`），它会渲染成「所有分组上方的一行」。
-        name: "About",
-        desc: "Automatically adapt your Obsidian workspace based on your display, window, and environment.",
-        searchable: false,
-        render: (setting: Setting) => {
-          const block = this.createBlock(setting);
-          block.createEl("p", {
-            text: "Automatically adapt your Obsidian workspace based on your display, window, and environment.",
-            cls: "aw-desc",
-          });
-          // 显式返回 undefined：Obsidian 会把 render 的返回值当「行销毁前的
-          // 清理函数」调用，返回非函数值会抛 TypeError（设置页永远打不开）。
-        },
+        type: "group",
+        items: [
+          {
+            name: "About",
+            desc: INTRO_TEXT,
+            searchable: false,
+            render: (setting: Setting) => {
+              const block = this.createBlock(setting);
+              block.createEl("p", { text: INTRO_TEXT, cls: "aw-desc aw-intro" });
+              // 显式返回 undefined：Obsidian 会把 render 的返回值当「行销毁前的
+              // 清理函数」调用，返回非函数值会抛 TypeError（设置页永远打不开）。
+            },
+          },
+          {
+            name: "Run commands on startup",
+            desc:
+              "By default, command actions do not fire when Obsidian starts. " +
+              "Enable this if your commands should also run on startup.",
+            render: (setting: Setting) => {
+              const settings = this.host.pluginSettings;
+              setting.addToggle((t) => {
+                t.setValue(settings.runCommandsOnStartup).onChange(async (v) => {
+                  await this.setControlValue("runCommandsOnStartup", v);
+                });
+              });
+            },
+          },
+        ],
       },
       {
         type: "group",
+        heading: "Plugin state",
         items: [
           {
             name: "Enable adaptive workspace",
@@ -142,19 +203,13 @@ export class AdaptiveSettingTab extends PluginSettingTab {
                   await this.setControlValue("enabled", v);
                 });
               });
-            },
-          },
-          {
-            name: "Run commands on startup",
-            desc:
-              "By default, Execute command actions do not fire on the first evaluation after startup. " +
-              "Enable this if your commands should also run when Obsidian starts.",
-            render: (setting: Setting) => {
-              const settings = this.host.pluginSettings;
-              setting.addToggle((t) => {
-                t.setValue(settings.runCommandsOnStartup).onChange(async (v) => {
-                  await this.setControlValue("runCommandsOnStartup", v);
-                });
+              setting.descEl.empty();
+              createCallout(setting.descEl, {
+                tone: "warning",
+                icon: "alert-triangle",
+                body:
+                  "Turning this off stops all rules. Plugins that rules changed stay as they are — " +
+                  "states are never restored on disable or uninstall.",
               });
             },
           },
@@ -182,16 +237,17 @@ export class AdaptiveSettingTab extends PluginSettingTab {
         heading: "Rules",
         items: [
           {
-            name: "Rules",
-            desc: "Rules are evaluated whenever the environment changes.",
+            name: "Rule status",
+            desc: "Environment summary and rule warnings.",
             searchable: false,
             render: (setting: Setting) => {
               const block = this.createBlock(setting);
-              this.renderRuleSection(block, this.host.pluginSettings);
+              this.renderRuleStatus(block, this.host.pluginSettings);
             },
           },
         ],
       },
+      this.buildRuleListDefinition(this.host.pluginSettings),
       {
         type: "group",
         items: [
@@ -203,11 +259,90 @@ export class AdaptiveSettingTab extends PluginSettingTab {
                 b.setButtonText("Open diagnostics").onClick(() => this.host.openDiagnostics()),
               );
               setting.addButton((b) => b.setButtonText("Evaluate now").onClick(() => this.host.runEvaluateNow()));
+              const statusEl = setting.descEl.createDiv({ cls: "aw-eval-status" });
+              this.evaluateStatusEl = statusEl;
+              this.updateEvaluateStatus();
             },
           },
         ],
       },
     ];
+  }
+
+  private buildRuleListDefinition(settings: Settings): SettingDefinitionList {
+    const sorted = orderedRules(settings.rules);
+    const items: KeyedSettingDefinition[] = sorted.map((rule) => {
+      const summary = summarizeRule(rule, this.host.conditionRegistry, this.host.actionRegistry);
+      return {
+        id: rule.id,
+        name: rule.name,
+        desc: summary,
+        render: (setting: Setting) => {
+          decorateRuleRow(setting, rule, summary, {
+            matched: this.matchState(rule.id, settings),
+            onToggle: (target, enabled) => this.setRuleEnabled(target, enabled),
+            onEdit: (target) => this.host.openRuleEditor(target),
+          });
+        },
+      };
+    });
+
+    return {
+      type: "list",
+      cls: "aw-rule-list",
+      visible: settings.rules.length > 0,
+      items,
+      emptyState: createRuleEmptyState(),
+      onReorder: (oldIndex, newIndex) => {
+        const previousRules = settings.rules;
+        const next = reorderRules(settings.rules, oldIndex, newIndex);
+        if (next === settings.rules) return;
+        settings.rules = next;
+        void this.host.saveSettings().then((saved) => {
+          if (!saved) {
+            settings.rules = previousRules;
+            this.refresh();
+            return;
+          }
+          this.host.runEvaluateNow();
+          this.refresh();
+        });
+      },
+      onDelete: (index) => {
+        const rule = orderedRules(settings.rules)[index];
+        if (!rule) return;
+        // Defer so the list's own focus management finishes first; otherwise
+        // it would steal focus back from the confirmation modal.
+        window.setTimeout(() => {
+          confirmDeleteRule(this.app, rule, () => {
+            void this.deleteRule(rule);
+          });
+        }, 0);
+      },
+    };
+  }
+
+  private newRule(settings: Settings): Rule {
+    return createNewRule(settings.rules);
+  }
+
+  private matchState(ruleId: string, settings: Settings): boolean | null {
+    if (!settings.enabled) return null;
+    const match = this.host.getRuleMatches().find((m) => m.ruleId === ruleId);
+    return match ? match.matched : null;
+  }
+
+  private setRuleEnabled(rule: Rule, enabled: boolean): void {
+    const previous = rule.enabled;
+    rule.enabled = enabled;
+    void this.host.saveSettings().then((saved) => {
+      if (!saved) {
+        rule.enabled = previous;
+        this.refresh();
+        return;
+      }
+      this.host.runEvaluateNow();
+    });
   }
 
   /**
@@ -266,10 +401,24 @@ export class AdaptiveSettingTab extends PluginSettingTab {
    */
   notifyEvaluation(): void {
     if (this.containerEl.isConnected === false) return;
+    // Inline status under the Diagnostics buttons updates even when nothing
+    // else changed — clicking "Evaluate now" must never feel like a no-op.
+    this.updateEvaluateStatus();
     const signature = this.evaluationSignature();
     if (signature === this.lastEvaluationSignature) return;
     this.lastEvaluationSignature = signature;
     this.update();
+  }
+
+  private updateEvaluateStatus(): void {
+    const el = this.evaluateStatusEl;
+    if (!el) return;
+    if (el.isConnected === false) return;
+    const last = this.host.getLastEvaluation();
+    const text = last
+      ? `Last evaluation: ${new Date(last.time).toLocaleTimeString()} · ${formatEvaluationSummary(last)}`
+      : "Not evaluated yet.";
+    el.setText(text);
   }
 
   private evaluationSignature(): string {
@@ -287,25 +436,21 @@ export class AdaptiveSettingTab extends PluginSettingTab {
     body.createEl("p", {
       text:
         "Tell Adaptive Workspace which display is your laptop screen. Auto keeps automatic detection; " +
-        "anything detected as “heuristic (unverified)” is a guess — set it manually for reliable rules.",
+        "a display marked “unverified” was guessed — set it manually for reliable rules.",
       cls: "aw-desc",
     });
 
     const displays = this.host.listDisplays();
-    const guesswork = displays.filter(
-      (d) => d.detectionMethod === "heuristic-primary" || d.detectionMethod === "unresolved",
-    );
+    const guesswork = displays.filter((d) => isUnverified(d.detectionMethod));
     if (guesswork.length > 0) {
-      const callout = body.createDiv({ cls: "aw-callout" });
-      callout.createDiv({
-        text: "⚠ Unverified display detection",
-        cls: "aw-callout-title",
-      });
-      callout.createDiv({
-        text:
-          `${guesswork.length} display(s) could not be identified reliably on this system. ` +
-          "Rules using “internal / external” will treat heuristics as provisional. " +
-          "Set Identity manually below — the plugin will never silently guess.",
+      const plural = guesswork.length === 1 ? "display" : "displays";
+      createCallout(body, {
+        tone: "warning",
+        title: "Unverified display detection",
+        body:
+          `${guesswork.length} ${plural} could not be identified reliably on this system. ` +
+          "Rules that use internal or external treat the guess as provisional. " +
+          "Set the identity manually below — Adaptive Workspace never guesses silently.",
       });
     }
 
@@ -317,12 +462,15 @@ export class AdaptiveSettingTab extends PluginSettingTab {
     for (const display of displays) {
       const key = String(display.id);
       const current: DisplayIdentitySetting = settings.displayAssignments[key]?.identity ?? "auto";
+      const unverified = isUnverified(display.detectionMethod);
       const setting = new Setting(body)
         .setName(display.label)
         .setDesc(
-          `ID ${display.id} · ${display.size.width}×${display.size.height} DIP · ` +
-            `scale ${display.scaleFactor} · current detection: ${DETECTION_LABEL[display.detectionMethod]}`,
-        );
+          `${display.size.width}×${display.size.height} DIP · scale ${display.scaleFactor} · ` +
+            `detection: ${DETECTION_LABEL[display.detectionMethod]}`,
+        )
+        .setTooltip(`Display ID ${display.id} · currently treated as ${identityLabel(display)}`);
+      createBadge(setting.nameEl, identityLabel(display), unverified ? "warning" : "muted");
       setting.addDropdown((d) => {
         d.addOption("auto", "Auto");
         d.addOption("internal", "Internal");
@@ -357,69 +505,53 @@ export class AdaptiveSettingTab extends PluginSettingTab {
 
   /* ---------------- rules ---------------- */
 
-  private renderRuleSection(body: HTMLElement, settings: Settings): void {
+  private renderRuleStatus(body: HTMLElement, settings: Settings): void {
     const summary = settings.enabled
-      ? `Current environment: ${this.host.getEnvironmentSummary() ?? "not evaluated yet"}`
+      ? `Current environment: ${this.host.getEnvironmentSummary() ?? "Not evaluated yet"}`
       : "Adaptive workspace is disabled — rules are not evaluated.";
-    body.createDiv({ cls: "aw-env-summary", text: summary });
+
+    if (settings.rules.length === 0) {
+      body.createDiv({ cls: "aw-env-summary", text: summary });
+      const empty = body.createDiv({ cls: "aw-empty-state" });
+      const iconEl = empty.createSpan({ cls: "aw-empty-state-icon" });
+      setIcon(iconEl, "list-plus");
+      empty.createSpan({ text: RULE_EMPTY_STATE_TEXT, cls: "aw-empty-state-text" });
+      this.createNewRuleButton(empty, settings);
+      return;
+    }
+
+    const head = body.createDiv({ cls: "aw-rule-status-head" });
+    const textColumn = head.createDiv({ cls: "aw-rule-status-text" });
+    textColumn.createDiv({ cls: "aw-env-summary", text: summary });
+    textColumn.createDiv({
+      cls: "aw-rule-hint",
+      text:
+        "Rules are checked from top to bottom. When two rules conflict, the higher rule wins — " +
+        "drag a rule by its handle to reorder.",
+    });
+    this.createNewRuleButton(head, settings);
 
     const warnings = this.host.getEvaluationWarnings();
     if (warnings.length > 0) {
-      const callout = body.createDiv({ cls: "aw-callout" });
-      callout.createDiv({
-        text: `⚠ ${warnings.length} rule warning(s)`,
-        cls: "aw-callout-title",
-      });
-      callout.createDiv({
-        text: "Conflicting or unsupported actions were skipped. Open Diagnostics for details.",
+      createCallout(body, {
+        tone: "warning",
+        title: `${warnings.length} rule ${warnings.length === 1 ? "warning" : "warnings"}`,
+        body: "Conflicting or unsupported actions were skipped.",
+        action: {
+          text: "Open diagnostics",
+          onClick: () => this.host.openDiagnostics(),
+        },
       });
     }
+  }
 
-    new Setting(body).addButton((b) =>
-      b.setButtonText("New rule").setCta().onClick(() => {
-        this.host.openRuleEditor(createDefaultRule());
-      }),
-    );
-
-    const listEl = body.createDiv({ cls: "aw-rule-list" });
-    renderRuleList(this.app, listEl, settings.rules, this.host.conditionRegistry, this.host.actionRegistry, {
-      onEdit: (rule) => this.host.openRuleEditor(rule),
-      matched: (ruleId) => {
-        if (!settings.enabled) return null;
-        const match = this.host.getRuleMatches().find((m) => m.ruleId === ruleId);
-        return match ? match.matched : null;
-      },
-      onToggle: (rule, enabled) => {
-        const previous = rule.enabled;
-        rule.enabled = enabled;
-        void this.host.saveSettings().then((saved) => {
-          if (!saved) {
-            rule.enabled = previous;
-            this.refresh();
-            return;
-          }
-          this.host.runEvaluateNow();
-        });
-      },
-      onDelete: (rule) => {
-        void this.deleteRule(rule);
-      },
-      onMove: (rule, direction) => {
-        const previousRules = settings.rules;
-        const next = moveRule(settings.rules, rule.id, direction);
-        if (next === settings.rules) return; // boundary no-op
-        settings.rules = next;
-        void this.host.saveSettings().then((saved) => {
-          if (!saved) {
-            settings.rules = previousRules;
-            this.refresh();
-            return;
-          }
-          this.host.runEvaluateNow();
-          this.refresh();
-        });
-      },
+  private createNewRuleButton(parent: HTMLElement, settings: Settings): void {
+    const button = parent.createEl("button", {
+      text: "New rule",
+      cls: "aw-new-rule-button mod-cta",
+      attr: { type: "button" },
     });
+    button.addEventListener("click", () => this.host.openRuleEditor(this.newRule(settings)));
   }
 
   private async deleteRule(rule: Rule): Promise<void> {
@@ -440,9 +572,18 @@ export class AdaptiveSettingTab extends PluginSettingTab {
   }
 
   private showUndoNotice(rule: Rule, index: number): void {
-    const notice = new Notice(`Rule "${rule.name}" deleted.`, 10000);
-    const undoButton = notice.messageEl.createEl("button", { text: "Undo", cls: "aw-undo" });
-    undoButton.addEventListener("click", () => {
+    const notice = new Notice("", 10000);
+    notice.messageEl.empty();
+    const row = notice.messageEl.createDiv({ cls: "aw-undo-row" });
+    row.createSpan({ text: "Rule deleted. Undo within 10 seconds." });
+    const undoButton = row.createEl("button", {
+      text: "Undo",
+      cls: "aw-undo-button",
+      attr: { type: "button", "aria-label": `Undo deleting rule ${rule.name}` },
+    });
+    notice.messageEl.setAttribute("title", rule.name);
+    undoButton.addEventListener("click", (event) => {
+      event.stopPropagation();
       notice.hide();
       void this.restoreDeletedRule(rule, index);
     });
