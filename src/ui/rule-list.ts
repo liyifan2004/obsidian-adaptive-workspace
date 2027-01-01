@@ -1,138 +1,74 @@
-import { ConfirmationModal, Setting, type App } from "obsidian";
+import { ConfirmationModal, type App, type Setting } from "obsidian";
 import type { Rule } from "../types/rule";
-import type { ConditionRegistry } from "../conditions/condition-registry";
-import type { ActionRegistry } from "../actions/action-registry";
-import type { Operator } from "../types/condition";
-import type { MoveDirection } from "../utils/rule-order";
+import { createBadge } from "./ui-kit";
 
-export interface RuleListCallbacks {
-  onEdit(rule: Rule): void;
-  onToggle(rule: Rule, enabled: boolean): void;
-  onDelete(rule: Rule): void;
-  onMove(rule: Rule, direction: MoveDirection): void;
+export interface RuleRowOptions {
   /**
-   * Current match state of a rule: true / false once the rule has been
+   * Current match state of the rule: true / false once the rule has been
    * evaluated, null when unknown (e.g. the plugin is disabled).
    */
-  matched(ruleId: string): boolean | null;
+  matched: boolean | null;
+  onToggle(rule: Rule, enabled: boolean): void;
+  onEdit(rule: Rule): void;
 }
 
-function operatorLabel(op: Operator): string {
-  switch (op) {
-    case "equals":
-      return "=";
-    case "notEquals":
-      return "≠";
-    case "gt":
-      return ">";
-    case "gte":
-      return "≥";
-    case "lt":
-      return "<";
-    case "lte":
-      return "≤";
-    default:
-      return op;
+function plural(count: number, singular: string): string {
+  return `${count} ${singular}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * Decorate a declarative list row with rule controls and the runtime status.
+ *
+ * The toggle means "this rule is enabled"; the status badge means "this rule
+ * matches the current environment right now". They are deliberately distinct:
+ * a rule can be enabled but not matching, or disabled altogether.
+ */
+export function decorateRuleRow(setting: Setting, rule: Rule, summary: string, options: RuleRowOptions): void {
+  setting.settingEl.addClass("aw-rule-row");
+  setting.settingEl.removeClass("aw-rule-matched");
+  setting.settingEl.removeClass("aw-rule-disabled");
+  setting.descEl.addClass("aw-rule-summary");
+  setting.descEl.setAttribute("title", summary);
+
+  if (!rule.enabled) {
+    setting.settingEl.addClass("aw-rule-disabled");
+    createBadge(setting.nameEl, "Not enabled", "muted");
+  } else if (options.matched === true) {
+    setting.settingEl.addClass("aw-rule-matched");
+    createBadge(setting.nameEl, "Matching now", "success");
+    setting.setTooltip("This rule matches the current environment.");
+  } else if (options.matched === false) {
+    createBadge(setting.nameEl, "Not matching", "muted");
   }
-}
 
-export function summarizeRule(
-  rule: Rule,
-  conditions: ConditionRegistry,
-  actions: ActionRegistry,
-): string {
-  const condText = rule.conditions
-    .map((c) => {
-      const def = conditions.get(c.type);
-      const prop = def?.properties.find((p) => p.key === c.property);
-      return `${def?.label ?? c.type} ${prop?.label ?? c.property} ${operatorLabel(c.operator)} ${String(c.value)}`;
-    })
-    .join(rule.conditionLogic === "OR" ? " OR " : " + ");
-
-  const actionText = rule.actions
-    .map((a) => {
-      const def = actions.get(a.type);
-      return def ? def.describe(a) : `unknown(${a.type})`;
-    })
-    .join(", ");
-
-  return `${condText || "(always)"} → ${actionText || "(no action)"}`;
-}
-
-export function renderRuleList(
-  app: App,
-  container: HTMLElement,
-  rules: Rule[],
-  conditions: ConditionRegistry,
-  actions: ActionRegistry,
-  callbacks: RuleListCallbacks,
-): void {
-  container.empty();
-  if (rules.length === 0) {
-    container.createDiv({
-      cls: "aw-empty",
-      text: "No rules yet. Create one to adapt your workspace automatically.",
-    });
-    return;
-  }
-  const sorted = [...rules].sort((a, b) => b.priority - a.priority);
-  sorted.forEach((rule, index) => {
-    const setting = new Setting(container).setName(rule.name).setDesc(summarizeRule(rule, conditions, actions));
-
-    setting.nameEl.createSpan({
-      text: `P${rule.priority}`,
-      cls: "aw-badge aw-badge-priority",
-    });
-    if (callbacks.matched(rule.id) === true) {
-      setting.settingEl.addClass("aw-rule-matched");
-      setting.nameEl.createSpan({
-        text: "Active",
-        cls: "aw-badge aw-badge-active",
-      });
-      setting.setTooltip("Matches the current environment.");
-    }
-
-    setting.addToggle((t) => {
-      t.setValue(rule.enabled).onChange((v) => callbacks.onToggle(rule, v));
-    });
-    setting.addExtraButton((b) => {
-      b.setIcon("arrow-up").setTooltip("Move up (raise priority)");
-      b.setDisabled(index === 0);
-      b.onClick(() => callbacks.onMove(rule, "up"));
-    });
-    setting.addExtraButton((b) => {
-      b.setIcon("arrow-down").setTooltip("Move down (lower priority)");
-      b.setDisabled(index === sorted.length - 1);
-      b.onClick(() => callbacks.onMove(rule, "down"));
-    });
-    setting.addExtraButton((b) => {
-      b.setIcon("pencil");
-      b.setTooltip("Edit rule");
-      b.onClick(() => callbacks.onEdit(rule));
-    });
-    setting.addExtraButton((b) => {
-      b.setIcon("trash");
-      b.setTooltip("Delete rule");
-      b.onClick(() => {
-        new ConfirmationModal(app)
-          .setTitle("Delete rule")
-          .setContent(
-            `Delete rule "${rule.name}"? ` +
-              `Its ${rule.conditions.length} condition(s) and ` +
-              `${rule.actions.length} action(s) will be removed. You can undo this right after.`,
-          )
-          .addButton((btn) =>
-            btn
-              .setButtonText("Delete")
-              .setDestructive()
-              .setCta()
-              .onClick(() => {
-                callbacks.onDelete(rule);
-              }),
-          )
-          .addCancelButton("Cancel")
-          .open();
-      });
-    });
+  setting.addToggle((toggle) => {
+    toggle.setValue(rule.enabled).onChange((value) => options.onToggle(rule, value));
   });
+  setting.addExtraButton((button) => {
+    button
+      .setIcon("pencil")
+      .setTooltip("Edit rule")
+      .onClick(() => options.onEdit(rule));
+  });
+}
+
+/** Medium-severity destructive confirmation with explicit consequences and a 10 s undo. */
+export function confirmDeleteRule(app: App, rule: Rule, onConfirm: () => void): void {
+  const conditions = plural(rule.conditions.length, "condition");
+  const actions = plural(rule.actions.length, "action");
+  new ConfirmationModal(app)
+    .setTitle("Delete rule")
+    .setContent(
+      `Delete "${rule.name}"? It has ${conditions} and ${actions}. ` +
+        "You can undo for 10 seconds from the notification.",
+    )
+    .addButton((button) =>
+      button
+        .setButtonText("Delete")
+        .setDestructive()
+        .setCta()
+        .onClick(() => onConfirm()),
+    )
+    .addButton((button) => button.setButtonText("Cancel").setCancel().setInitialFocus())
+    .open();
 }

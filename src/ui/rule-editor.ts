@@ -1,4 +1,11 @@
-import { Modal, Setting, type App } from "obsidian";
+import {
+  DropdownComponent,
+  ExtraButtonComponent,
+  Modal,
+  Setting,
+  TextComponent,
+  type App,
+} from "obsidian";
 import type { Action, ActionTrigger } from "../types/action";
 import type { Condition, Operator } from "../types/condition";
 import type { Rule } from "../types/rule";
@@ -8,15 +15,19 @@ import type {
   ConditionRegistry,
 } from "../conditions/condition-registry";
 import type { CommandLike, PluginManifestLike } from "../core/internal-api";
+import type { RuleTestResult } from "../core/rule-engine";
+import { validateRuleDraft, type RuleValidationResult } from "../core/rule-validation";
 import { CommandSuggestModal, PluginSuggestModal } from "./pickers";
 import { isLikelyToggleCommand } from "../actions/command-action";
-import { PLUGIN_ID } from "../config";
+import { createCallout, createIcon, createInlineError, setFieldError } from "./ui-kit";
 
 export interface RuleEditorHost {
   conditionRegistry: ConditionRegistry;
   actionRegistry: ActionRegistry;
   listPlugins(): PluginManifestLike[];
   listCommands(): CommandLike[];
+  /** Evaluate the draft against the last environment snapshot (no side effects). */
+  testRule(rule: Rule): RuleTestResult;
 }
 
 function cloneRule(rule: Rule): Rule {
@@ -27,16 +38,43 @@ function cloneRule(rule: Rule): Rule {
   };
 }
 
+function operatorLabel(op: Operator): string {
+  switch (op) {
+    case "equals":
+      return "equals";
+    case "notEquals":
+      return "not equals";
+    case "gt":
+      return ">";
+    case "gte":
+      return "≥";
+    case "lt":
+      return "<";
+    case "lte":
+      return "≤";
+    default:
+      return op;
+  }
+}
+
 /**
  * Schema-driven rule editor: condition/action rows are rendered from the
  * registry definitions, so new condition types never require rewriting this
  * modal (architecture requirement).
+ *
+ * Condition and action rows are fixed-column grids with headers so several
+ * rows line up vertically; validation errors are attached to the row they
+ * belong to, and the bottom block keeps only cross-row errors.
  */
 export class RuleEditorModal extends Modal {
   private readonly draft: Rule;
+  private nameSetting: Setting | null = null;
+  private nameInput: HTMLInputElement | null = null;
   private conditionsEl!: HTMLElement;
   private actionsEl!: HTMLElement;
   private errorEl!: HTMLElement;
+  private testResultEl!: HTMLElement;
+  private validation: RuleValidationResult | null = null;
 
   constructor(
     app: App,
@@ -55,14 +93,17 @@ export class RuleEditorModal extends Modal {
     contentEl.empty();
     this.titleEl.setText("Edit rule");
 
-    new Setting(contentEl).setName("Rule name").addText((t) => {
-      t.inputEl.addClass("aw-rule-name-input");
-      t.inputEl.title = this.draft.name;
-      t.setValue(this.draft.name).onChange((v) => {
-        this.draft.name = v;
-        t.inputEl.title = v;
+    this.nameSetting = new Setting(contentEl)
+      .setClass("aw-field-row")
+      .setName("Rule name")
+      .addText((t) => {
+        this.nameInput = t.inputEl;
+        t.inputEl.addClass("aw-rule-name-input");
+        t.setValue(this.draft.name).onChange((v) => {
+          this.draft.name = v;
+          if (this.nameSetting && v.trim()) setFieldError(this.nameSetting, null);
+        });
       });
-    });
 
     new Setting(contentEl)
       .setName("Condition logic")
@@ -88,6 +129,7 @@ export class RuleEditorModal extends Modal {
           this.renderConditions();
         }),
       );
+    this.renderColumnHeader(contentEl, "aw-cond-grid", ["Type", "Property", "Operator", "Value", ""]);
     this.conditionsEl = contentEl.createDiv({ cls: "aw-rows" });
 
     new Setting(contentEl)
@@ -101,15 +143,8 @@ export class RuleEditorModal extends Modal {
           this.renderActions();
         }),
       );
+    this.renderColumnHeader(contentEl, "aw-action-grid", ["Action", "Target", "Trigger", ""]);
     this.actionsEl = contentEl.createDiv({ cls: "aw-rows" });
-
-    new Setting(contentEl).setName("Priority").setDesc("Higher wins when rules conflict.").addText((t) => {
-      t.inputEl.type = "number";
-      t.setValue(String(this.draft.priority)).onChange((v) => {
-        const n = Number(v);
-        if (Number.isFinite(n)) this.draft.priority = n;
-      });
-    });
 
     new Setting(contentEl).setName("Enabled").addToggle((t) => {
       t.setValue(this.draft.enabled).onChange((v) => {
@@ -117,20 +152,36 @@ export class RuleEditorModal extends Modal {
       });
     });
 
+    const testRow = contentEl.createDiv({ cls: "aw-editor-test-row" });
+    const testButton = testRow.createEl("button", {
+      text: "Test against current environment",
+      cls: "aw-text-button aw-test-button",
+      attr: { type: "button" },
+    });
+    testButton.addEventListener("click", () => this.runTest());
+    this.testResultEl = contentEl.createDiv({ cls: "aw-test-result" });
+
     this.errorEl = contentEl.createDiv({ cls: "aw-error" });
     this.errorEl.setAttribute("role", "alert");
     this.errorEl.setAttribute("aria-live", "polite");
 
-    new Setting(contentEl)
-      .addButton((b) =>
-        b.setButtonText("Save").setCta().onClick(() => {
-          if (this.validate()) {
-            this.onSave(this.draft);
-            this.close();
-          }
-        }),
-      )
-      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+    const buttonRow = contentEl.createDiv({ cls: "modal-button-container" });
+    const saveButton = buttonRow.createEl("button", {
+      text: "Save",
+      cls: "mod-cta",
+      attr: { type: "button" },
+    });
+    saveButton.addEventListener("click", () => {
+      if (this.validate()) {
+        this.onSave(this.draft);
+        this.close();
+      }
+    });
+    const cancelButton = buttonRow.createEl("button", {
+      text: "Cancel",
+      attr: { type: "button" },
+    });
+    cancelButton.addEventListener("click", () => this.close());
 
     this.renderConditions();
     this.renderActions();
@@ -141,39 +192,59 @@ export class RuleEditorModal extends Modal {
     this.contentEl.empty();
   }
 
+  private renderColumnHeader(parent: HTMLElement, gridClass: string, labels: string[]): void {
+    const header = parent.createDiv({ cls: `aw-editor-grid ${gridClass} aw-grid-header` });
+    for (const label of labels) {
+      header.createSpan({ text: label, cls: "aw-grid-header-cell" });
+    }
+  }
+
   /* ---------------- conditions ---------------- */
 
   private renderConditions(): void {
     this.conditionsEl.empty();
-    for (const condition of this.draft.conditions) {
+    this.draft.conditions.forEach((condition, index) => {
       const row = this.conditionsEl.createDiv({ cls: "aw-row" });
+      const error = this.validation?.conditionErrors[index] ?? null;
+      if (error) {
+        row.addClass("aw-row-invalid");
+        row.setAttribute("aria-invalid", "true");
+      }
       this.renderConditionRow(row, condition);
-    }
+      if (error) createInlineError(row, error);
+    });
   }
 
   private renderConditionRow(row: HTMLElement, condition: Condition): void {
     row.empty();
+    const grid = row.createDiv({ cls: "aw-editor-grid aw-cond-grid" });
     const def = this.host.conditionRegistry.get(condition.type);
 
-    const setting = new Setting(row);
-    setting.addDropdown((d) => {
-      for (const c of this.host.conditionRegistry.all()) d.addOption(c.type, c.label);
-      d.setValue(condition.type);
-      d.onChange((v: string) => {
-        const newDef = this.host.conditionRegistry.get(v);
-        const prop = newDef?.properties[0];
-        condition.type = v;
-        if (prop) {
-          condition.property = prop.key;
-          condition.operator = prop.defaultOperator;
-          condition.value = prop.defaultValue;
-        }
-        this.renderConditions();
-      });
+    const typeDropdown = new DropdownComponent(grid.createDiv({ cls: "aw-cell" }));
+    for (const candidate of this.host.conditionRegistry.all()) {
+      typeDropdown.addOption(candidate.type, candidate.label);
+    }
+    if (!def) typeDropdown.addOption(condition.type, "Unknown condition");
+    typeDropdown.setValue(condition.type).onChange((v: string) => {
+      const newDef = this.host.conditionRegistry.get(v);
+      const property = newDef?.properties[0];
+      condition.type = v;
+      if (property) {
+        condition.property = property.key;
+        condition.operator = property.defaultOperator;
+        condition.value = property.defaultValue;
+      }
+      this.clearRowError();
+      this.renderConditions();
     });
+
     if (!def) {
-      setting.setDesc(`Unknown condition type "${condition.type}" (ignored at runtime)`);
-      this.addRemoveButton(setting, () => this.removeCondition(condition));
+      grid.createDiv({ cls: "aw-cell" });
+      grid.createDiv({ cls: "aw-cell" });
+      grid.createDiv({ cls: "aw-cell" });
+      this.addRemoveButton(grid.createDiv({ cls: "aw-cell aw-cell-remove" }), "Remove condition", () =>
+        this.removeCondition(condition),
+      );
       return;
     }
 
@@ -181,84 +252,81 @@ export class RuleEditorModal extends Modal {
       def.properties.find((p) => p.key === condition.property) ?? def.properties[0];
     if (propDef) condition.property = propDef.key;
 
-    setting.addDropdown((d) => {
-      for (const p of def.properties) d.addOption(p.key, p.label);
-      d.setValue(condition.property);
-      d.onChange((v: string) => {
-        const p = def.properties.find((x) => x.key === v);
-        condition.property = v;
-        if (p) {
-          condition.operator = p.defaultOperator;
-          condition.value = p.defaultValue;
-        }
-        this.renderConditions();
-      });
+    const propertyDropdown = new DropdownComponent(grid.createDiv({ cls: "aw-cell" }));
+    for (const property of def.properties) {
+      propertyDropdown.addOption(property.key, property.label);
+    }
+    propertyDropdown.setValue(condition.property).onChange((v: string) => {
+      const property = def.properties.find((p) => p.key === v);
+      condition.property = v;
+      if (property) {
+        condition.operator = property.defaultOperator;
+        condition.value = property.defaultValue;
+      }
+      this.clearRowError();
+      this.renderConditions();
     });
 
     if (propDef) {
-      setting.addDropdown((d) => {
-        for (const op of propDef.operators) d.addOption(op, operatorLabel(op));
-        if (!propDef.operators.includes(condition.operator)) {
-          condition.operator = propDef.defaultOperator;
-        }
-        d.setValue(condition.operator);
-        d.onChange((v: string) => {
-          condition.operator = v as Operator;
-        });
+      const operatorDropdown = new DropdownComponent(grid.createDiv({ cls: "aw-cell" }));
+      for (const op of propDef.operators) operatorDropdown.addOption(op, operatorLabel(op));
+      if (!propDef.operators.includes(condition.operator)) {
+        condition.operator = propDef.defaultOperator;
+      }
+      operatorDropdown.setValue(condition.operator).onChange((v: string) => {
+        condition.operator = v as Operator;
       });
-      this.renderValueInput(setting, propDef, condition);
+      this.renderValueInput(grid.createDiv({ cls: "aw-cell" }), propDef, condition);
+    } else {
+      grid.createDiv({ cls: "aw-cell" });
+      grid.createDiv({ cls: "aw-cell" });
     }
 
-    this.addRemoveButton(setting, () => this.removeCondition(condition));
+    this.addRemoveButton(grid.createDiv({ cls: "aw-cell aw-cell-remove" }), "Remove condition", () =>
+      this.removeCondition(condition),
+    );
   }
 
-  private renderValueInput(
-    setting: Setting,
-    propDef: ConditionPropertyDef,
-    condition: Condition,
-  ): void {
+  private renderValueInput(cell: HTMLElement, propDef: ConditionPropertyDef, condition: Condition): void {
     switch (propDef.kind) {
-      case "boolean":
-        setting.addDropdown((d) => {
-          d.addOption("true", "True");
-          d.addOption("false", "False");
-          d.setValue(String(condition.value === true));
-          d.onChange((v) => {
-            condition.value = v === "true";
-          });
+      case "boolean": {
+        const dropdown = new DropdownComponent(cell);
+        dropdown.addOption("true", "True").addOption("false", "False");
+        dropdown.setValue(String(condition.value === true)).onChange((v) => {
+          condition.value = v === "true";
         });
         break;
-      case "enum":
-        setting.addDropdown((d) => {
-          for (const o of propDef.options ?? []) d.addOption(o.value, o.label);
-          d.setValue(String(condition.value));
-          d.onChange((v) => {
-            condition.value = v;
-          });
+      }
+      case "enum": {
+        const dropdown = new DropdownComponent(cell);
+        for (const option of propDef.options ?? []) dropdown.addOption(option.value, option.label);
+        dropdown.setValue(String(condition.value)).onChange((v) => {
+          condition.value = v;
         });
         break;
-      case "number":
-        setting.addText((t) => {
-          t.inputEl.type = "number";
-          t.setValue(String(condition.value));
-          t.onChange((v) => {
-            const n = Number(v);
-            if (v.trim() !== "" && Number.isFinite(n)) condition.value = n;
-          });
+      }
+      case "number": {
+        const input = new TextComponent(cell);
+        input.inputEl.type = "number";
+        input.inputEl.addClass("aw-number-input");
+        input.setValue(String(condition.value)).onChange((v) => {
+          const n = Number(v);
+          if (v.trim() !== "" && Number.isFinite(n)) condition.value = n;
         });
         break;
-      default:
-        setting.addText((t) => {
-          t.setValue(String(condition.value));
-          t.onChange((v) => {
-            condition.value = v;
-          });
+      }
+      default: {
+        const input = new TextComponent(cell);
+        input.setValue(String(condition.value)).onChange((v) => {
+          condition.value = v;
         });
+      }
     }
   }
 
   private removeCondition(condition: Condition): void {
     this.draft.conditions = this.draft.conditions.filter((c) => c !== condition);
+    this.clearRowError();
     this.renderConditions();
   }
 
@@ -266,108 +334,210 @@ export class RuleEditorModal extends Modal {
 
   private renderActions(): void {
     this.actionsEl.empty();
-    for (const action of this.draft.actions) {
+    this.draft.actions.forEach((action, index) => {
       const row = this.actionsEl.createDiv({ cls: "aw-row" });
+      const error = this.validation?.actionErrors[index] ?? null;
+      if (error) {
+        row.addClass("aw-row-invalid");
+        row.setAttribute("aria-invalid", "true");
+      }
       this.renderActionRow(row, action);
-    }
+      if (error) createInlineError(row, error);
+    });
   }
 
   private renderActionRow(row: HTMLElement, action: Action): void {
     row.empty();
-    const setting = new Setting(row);
-    setting.addDropdown((d) => {
-      for (const a of this.host.actionRegistry.all()) d.addOption(a.type, a.label);
-      d.setValue(action.type);
-      d.onChange((v: string) => {
-        action.type = v;
-        action.target = "";
-        this.renderActions();
-      });
+    const grid = row.createDiv({ cls: "aw-editor-grid aw-action-grid" });
+
+    const actionDropdown = new DropdownComponent(grid.createDiv({ cls: "aw-cell" }));
+    for (const candidate of this.host.actionRegistry.all()) {
+      actionDropdown.addOption(candidate.type, candidate.label);
+    }
+    const def = this.host.actionRegistry.get(action.type);
+    if (!def) actionDropdown.addOption(action.type, "Unknown action");
+    actionDropdown.setValue(action.type).onChange((v: string) => {
+      action.type = v;
+      action.target = "";
+      this.clearRowError();
+      this.renderActions();
     });
 
-    const def = this.host.actionRegistry.get(action.type);
     if (!def) {
-      setting.setDesc(`Unknown action type "${action.type}" (skipped at runtime)`);
-      this.addRemoveButton(setting, () => this.removeAction(action));
+      grid.createDiv({ cls: "aw-cell" });
+      grid.createDiv({ cls: "aw-cell" });
+      this.addRemoveButton(grid.createDiv({ cls: "aw-cell aw-cell-remove" }), "Remove action", () =>
+        this.removeAction(action),
+      );
       return;
     }
 
+    const targetCell = grid.createDiv({ cls: "aw-cell" });
+    const triggerCell = grid.createDiv({ cls: "aw-cell" });
     if (def.targetKind === "plugin") {
-      setting.addButton((b) => {
-        b.setButtonText(action.target ? `Plugin: ${action.target}` : "Choose plugin…");
-        b.onClick(() => {
-          new PluginSuggestModal(this.app, this.host.listPlugins(), (item) => {
-            action.target = item.id;
-            this.renderActions();
-          }).open();
-        });
+      const button = targetCell.createEl("button", {
+        text: action.target ? `Plugin: ${action.target}` : "Choose plugin…",
+        cls: "aw-target-button",
+        attr: { type: "button" },
+      });
+      button.addEventListener("click", () => {
+        new PluginSuggestModal(this.app, this.host.listPlugins(), (item) => {
+          action.target = item.id;
+          this.clearRowError();
+          this.renderActions();
+        }).open();
       });
     } else if (def.targetKind === "command") {
-      setting.addButton((b) => {
-        const label = action.target ? `Command: ${action.target}` : "Choose command…";
-        b.setButtonText(label);
-        b.onClick(() => {
-          new CommandSuggestModal(this.app, this.host.listCommands(), (item) => {
-            action.target = item.id;
-            this.renderActions();
-          }).open();
-        });
+      const button = targetCell.createEl("button", {
+        text: action.target ? `Command: ${action.target}` : "Choose command…",
+        cls: "aw-target-button",
+        attr: { type: "button" },
       });
-      setting.addDropdown((d) => {
-        d.addOption("onEnter", "Run once when rule activates");
-        d.addOption("onEvaluate", "Run on every matching evaluation");
-        d.setValue(action.trigger === "onEvaluate" ? "onEvaluate" : "onEnter");
-        d.onChange((v: string) => {
+      button.addEventListener("click", () => {
+        const pluginNames = new Map(this.host.listPlugins().map((plugin) => [plugin.id, plugin.name]));
+        new CommandSuggestModal(
+          this.app,
+          this.host.listCommands(),
+          (item) => {
+            action.target = item.id;
+            this.clearRowError();
+            this.renderActions();
+          },
+          pluginNames,
+        ).open();
+      });
+      const triggerDropdown = new DropdownComponent(triggerCell);
+      triggerDropdown
+        .addOption("onEnter", "Run once when rule activates")
+        .addOption("onEvaluate", "Run on every matching evaluation");
+      triggerDropdown
+        .setValue(action.trigger === "onEvaluate" ? "onEvaluate" : "onEnter")
+        .onChange((v: string) => {
           action.trigger = v as ActionTrigger;
         });
-      });
+
       if (action.target) {
-        const cmd = this.host.listCommands().find((c) => c.id === action.target);
-        if (cmd && isLikelyToggleCommand(cmd.id, cmd.name)) {
-          setting.setDesc("⚠ This looks like a toggle command — prefer the default enter trigger.");
+        const command = this.host.listCommands().find((c) => c.id === action.target);
+        if (command && isLikelyToggleCommand(command.id, command.name)) {
+          createCallout(row, {
+            tone: "warning",
+            icon: "alert-triangle",
+            body: "This looks like a toggle command — prefer the run-once trigger.",
+          });
         }
       }
+    } else {
+      targetCell.createSpan({ text: "No target needed", cls: "aw-muted-text" });
     }
 
-    this.addRemoveButton(setting, () => this.removeAction(action));
+    this.addRemoveButton(grid.createDiv({ cls: "aw-cell aw-cell-remove" }), "Remove action", () =>
+      this.removeAction(action),
+    );
   }
 
   private removeAction(action: Action): void {
     this.draft.actions = this.draft.actions.filter((a) => a !== action);
+    this.clearRowError();
     this.renderActions();
+  }
+
+  /* ---------------- test preview ---------------- */
+
+  private runTest(): void {
+    this.testResultEl.empty();
+    const result = this.host.testRule(this.draft);
+    if (!result.evaluated) {
+      createCallout(this.testResultEl, {
+        tone: "info",
+        icon: "info",
+        body: "No environment snapshot yet — click “Evaluate now” in Diagnostics, then test again.",
+      });
+      return;
+    }
+
+    const tone = result.conditionsMatched ? "success" : "info";
+    const title = result.conditionsMatched
+      ? "Matches the current environment"
+      : "Does not match the current environment";
+    const callout = createCallout(this.testResultEl, {
+      tone,
+      icon: result.conditionsMatched ? "check" : "x",
+      title,
+    });
+    if (result.conditionsMatched && !this.draft.enabled) {
+      callout.createDiv({
+        cls: "aw-callout-body",
+        text: "The rule is disabled, so it would not run.",
+      });
+    }
+    for (const condition of result.conditions) {
+      const line = callout.createDiv({
+        cls: `aw-test-condition${condition.met ? "" : " aw-test-condition-failed"}`,
+      });
+      createIcon(line, condition.met ? "check" : "x", "aw-test-condition-icon");
+      line.createSpan({ text: `${condition.description} — currently ${condition.actual}` });
+    }
+    if (result.conditionsMatched) {
+      const descriptions = this.draft.actions
+        .map((action) => this.host.actionRegistry.get(action.type)?.describe(action) ?? "")
+        .filter((text) => text.length > 0);
+      if (descriptions.length > 0) {
+        callout.createDiv({
+          cls: "aw-callout-body",
+          text: `Would: ${descriptions.join("; ")}`,
+        });
+      }
+    }
   }
 
   /* ---------------- helpers ---------------- */
 
-  private addRemoveButton(setting: Setting, onClick: () => void): void {
-    setting.addExtraButton((b) => {
-      b.setIcon("trash");
-      b.setTooltip("Remove");
-      b.onClick(onClick);
-    });
+  private addRemoveButton(cell: HTMLElement, label: string, onClick: () => void): void {
+    const button = new ExtraButtonComponent(cell)
+      .setIcon("minus")
+      .setTooltip(label)
+      .onClick(onClick);
+    button.extraSettingsEl.setAttribute("aria-label", label);
+  }
+
+  private clearRowError(): void {
+    this.validation = null;
+    this.errorEl.empty();
   }
 
   private validate(): boolean {
-    const errors: string[] = [];
-    if (!this.draft.name.trim()) errors.push("Rule name is required.");
-    if (this.draft.conditions.length === 0) errors.push("Add at least one condition.");
-    for (const c of this.draft.conditions) {
-      if (c.property === "" || c.type === "") errors.push("Every condition needs a type and property.");
-    }
-    for (const a of this.draft.actions) {
-      if (!a.target) errors.push(`Action "${a.type}" has no target.`);
-      if (
-        (a.type === "enablePlugin" || a.type === "disablePlugin") &&
-        a.target === PLUGIN_ID
-      ) {
-        errors.push("Adaptive Workspace cannot manage itself (self-protection).");
-      }
-    }
-    if (this.draft.actions.length === 0) errors.push("Add at least one action.");
+    const result = validateRuleDraft(
+      this.draft,
+      this.host.conditionRegistry,
+      this.host.actionRegistry,
+    );
+    this.validation = result;
+
+    if (this.nameSetting) setFieldError(this.nameSetting, result.nameError);
+    this.nameInput?.setAttribute("aria-invalid", result.nameError ? "true" : "false");
+    this.renderConditions();
+    this.renderActions();
+
     this.errorEl.empty();
-    if (errors.length > 0) {
-      for (const e of errors) this.errorEl.createDiv({ text: e });
-      if (typeof this.errorEl.scrollIntoView === "function") {
+    if (result.globalErrors.length > 0) {
+      createCallout(this.errorEl, {
+        tone: "error",
+        icon: "alert-circle",
+        title: "Fix the following before saving",
+        lines: result.globalErrors,
+      });
+    }
+
+    if (!result.valid) {
+      if (result.nameError) {
+        this.nameInput?.focus();
+      } else {
+        const invalid = this.contentEl.querySelector<HTMLElement>(".aw-row-invalid");
+        if (invalid && typeof invalid.scrollIntoView === "function") {
+          invalid.scrollIntoView({ block: "nearest" });
+        }
+      }
+      if (result.globalErrors.length > 0 && typeof this.errorEl.scrollIntoView === "function") {
         this.errorEl.scrollIntoView({ block: "nearest" });
       }
       return false;
@@ -383,23 +553,4 @@ function defaultCondition(type: string, prop: ConditionPropertyDef): Condition {
     operator: prop.defaultOperator,
     value: prop.defaultValue,
   };
-}
-
-function operatorLabel(op: Operator): string {
-  switch (op) {
-    case "equals":
-      return "equals";
-    case "notEquals":
-      return "not equals";
-    case "gt":
-      return ">";
-    case "gte":
-      return "≥";
-    case "lt":
-      return "<";
-    case "lte":
-      return "≤";
-    default:
-      return op;
-  }
 }

@@ -24,6 +24,19 @@ export const __createdSettings: Setting[] = [];
  */
 export const __created: Array<{ tag: string; text: string; cls: string }> = [];
 
+/** 所有经过 `setIcon` 渲染的 lucide 图标名（断言「不用文本字符当图标」）。 */
+export const __icons: string[] = [];
+
+/** 创建过的 Notice（撤销通知等）。 */
+export const __notices: Notice[] = [];
+
+/** Obsidian 的 setIcon：记录图标名，给元素挂上标记类。 */
+export function setIcon(parent: HTMLElement, iconId: string): void {
+  __icons.push(iconId);
+  parent.addClass("svg-icon");
+  parent.addClass(`aw-icon-${iconId}`);
+}
+
 /** 清空全局记录（测试之间互不干扰）。 */
 export function __resetCreated(): void {
   __created.length = 0;
@@ -65,7 +78,11 @@ export function makeStubElement(): HTMLElement {
     },
     toggleClass: () => undefined,
     hasClass: (c: string) => (el.__classes as string[]).includes(c),
-    setText: () => undefined,
+    setText: (text?: string) => {
+      el.__text = text ?? "";
+      return el;
+    },
+    getText: () => el.__text ?? "",
     appendChild: () => el,
     remove: () => undefined,
     detach: () => undefined,
@@ -104,8 +121,20 @@ export function makeStubElement(): HTMLElement {
       return search(el);
     },
     querySelectorAll: () => [],
-    addEventListener: () => undefined,
+    addEventListener: (type: string, listener: (...args: unknown[]) => unknown) => {
+      const listeners = (el.__listeners as Record<string, Array<(...args: unknown[]) => unknown>>) ?? {};
+      el.__listeners = listeners;
+      (listeners[type] ??= []).push(listener);
+    },
     removeEventListener: () => undefined,
+    /** 测试用：触发该元素上登记的事件处理器。 */
+    __trigger: (type: string, event?: unknown) => {
+      const listeners = (el.__listeners as Record<string, Array<(...args: unknown[]) => unknown>>) ?? {};
+      for (const listener of listeners[type] ?? []) {
+        listener(event ?? { stopPropagation: () => undefined, preventDefault: () => undefined });
+      }
+    },
+    focus: () => undefined,
     getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 0, right: 0, width: 0, height: 0 }),
     style: {
       setProperty: () => undefined,
@@ -162,7 +191,9 @@ export class Notice {
   constructor(
     public message: string | DocumentFragment,
     public timeout?: number,
-  ) {}
+  ) {
+    __notices.push(this);
+  }
   setMessage(message: string | DocumentFragment): this {
     this.message = message;
     return this;
@@ -210,10 +241,24 @@ export class Modal {
 }
 
 /** 官方 1.13+ 确认弹窗的最小测试桩。 */
+export const __confirmationModals: ConfirmationModal[] = [];
+
 export class ConfirmationModal extends Modal {
   buttonContainerEl: HTMLElement = makeStubElement();
-  buttons: Array<{ text: string; destructive: boolean; cta: boolean }> = [];
+  buttons: Array<{
+    text: string;
+    destructive: boolean;
+    cta: boolean;
+    cancel: boolean;
+    initialFocus: boolean;
+    onClick?: () => unknown;
+  }> = [];
   cancelText: string | null = null;
+
+  constructor(app: App) {
+    super(app);
+    __confirmationModals.push(this);
+  }
 
   addClass(_cls: string): this {
     return this;
@@ -224,7 +269,14 @@ export class ConfirmationModal extends Modal {
   }
 
   addButton(cb: (btn: ConfirmationButton) => unknown): this {
-    const state = { text: "", destructive: false, cta: false };
+    const state: {
+      text: string;
+      destructive: boolean;
+      cta: boolean;
+      cancel: boolean;
+      initialFocus: boolean;
+      onClick?: () => unknown;
+    } = { text: "", destructive: false, cta: false, cancel: false, initialFocus: false };
     const btn: ConfirmationButton = {
       setButtonText: (text: string) => {
         state.text = text;
@@ -238,10 +290,19 @@ export class ConfirmationModal extends Modal {
         state.cta = true;
         return btn;
       },
-      setInitialFocus: () => btn,
+      setInitialFocus: () => {
+        state.initialFocus = true;
+        return btn;
+      },
       setSecondary: () => btn,
-      setCancel: () => btn,
-      onClick: () => btn,
+      setCancel: () => {
+        state.cancel = true;
+        return btn;
+      },
+      onClick: (handler: () => unknown) => {
+        state.onClick = handler;
+        return btn;
+      },
     };
     cb(btn);
     this.buttons.push(state);
@@ -270,10 +331,6 @@ export class SuggestModal<T> extends Modal {
   limit = 100;
   emptyStateText = "No results found.";
 
-  constructor(app: App) {
-    super(app);
-  }
-
   setPlaceholder(_placeholder: string): void {
     /* noop */
   }
@@ -284,6 +341,10 @@ export class SuggestModal<T> extends Modal {
 
   getSuggestions(_query: string): T[] | Promise<T[]> {
     return [];
+  }
+
+  onNoSuggestion(): void {
+    /* noop */
   }
 
   renderSuggestion(_item: T, _el: HTMLElement): void {
@@ -402,7 +463,21 @@ export class Setting {
   }
 
   setErrorMessage(message: string | null): this {
-    this.errorEl = message ? makeStubElement() : null;
+    if (message) {
+      this.errorEl = makeStubElement();
+      this.settingEl.addClass("is-invalid");
+    } else {
+      this.errorEl = null;
+      this.settingEl.removeClass("is-invalid");
+    }
+    return this;
+  }
+
+  clear(): this {
+    this.controlEl.empty();
+    this.controls = [];
+    this.errorEl = null;
+    this.settingEl.removeClass("is-invalid");
     return this;
   }
 
@@ -455,9 +530,17 @@ export class Setting {
     return this;
   }
 
+  addText(cb?: (t: TextComponent) => void): this {
+    this.controls.push("text");
+    const text = new TextComponent();
+    cb?.(text);
+    return this;
+  }
+
   addDropdown(cb?: (d: DropdownComponent) => void): this {
     this.controls.push("dropdown");
     const dropdown: DropdownComponent = {
+      selectEl: makeStubElement() as unknown as HTMLSelectElement,
       addOption: () => dropdown,
       addOptions: () => dropdown,
       setValue: () => dropdown,
@@ -471,7 +554,10 @@ export class Setting {
     this.extraButtons += 1;
     this.controls.push("extraButton");
     const extra: ExtraButtonComponent = {
-      setIcon: () => extra,
+      setIcon: (icon: string) => {
+        __icons.push(icon);
+        return extra;
+      },
       setTooltip: () => extra,
       setDisabled: () => extra,
       onClick: () => extra,
@@ -500,21 +586,53 @@ export interface ToggleComponent {
   toggleEl: { setAttribute(name: string, value: string): void };
 }
 
-/** 下拉组件的最小形状。 */
-export interface DropdownComponent {
-  addOption(value: string, label: string): DropdownComponent;
-  addOptions(options: Record<string, string>): DropdownComponent;
-  setValue(value: string): DropdownComponent;
-  onChange(fn: (value: string) => unknown): DropdownComponent;
+/** 下拉组件的最小形状（既能被 Setting 桩写字面量，也能直接 new）。 */
+export class DropdownComponent {
+  selectEl: HTMLSelectElement = makeStubElement() as unknown as HTMLSelectElement;
+  addOption(_value: string, _label: string): this {
+    return this;
+  }
+  addOptions(_options: Record<string, string>): this {
+    return this;
+  }
+  setValue(_value: string): this {
+    return this;
+  }
+  onChange(_fn: (value: string) => unknown): this {
+    return this;
+  }
+}
+
+/** 文本输入组件的最小形状。 */
+export class TextComponent {
+  inputEl: HTMLInputElement = makeStubElement() as unknown as HTMLInputElement;
+  setValue(_value: string): this {
+    return this;
+  }
+  onChange(_fn: (value: string) => unknown): this {
+    return this;
+  }
 }
 
 /** 附加按钮组件的最小形状。 */
-export interface ExtraButtonComponent {
-  setIcon(icon: string): ExtraButtonComponent;
-  setTooltip(tooltip: string): ExtraButtonComponent;
-  setDisabled(disabled?: boolean): ExtraButtonComponent;
-  onClick(fn: () => unknown): ExtraButtonComponent;
+export class ExtraButtonComponent {
   extraSettingsEl: HTMLElement;
+  constructor(containerEl?: HTMLElement) {
+    this.extraSettingsEl = containerEl ? containerEl.createDiv({ cls: "clickable-icon extra-setting-button" }) : makeStubElement();
+  }
+  setIcon(icon: string): this {
+    __icons.push(icon);
+    return this;
+  }
+  setTooltip(_tooltip: string): this {
+    return this;
+  }
+  setDisabled(_disabled?: boolean): this {
+    return this;
+  }
+  onClick(_fn: () => unknown): this {
+    return this;
+  }
 }
 
 export class PluginSettingTab {

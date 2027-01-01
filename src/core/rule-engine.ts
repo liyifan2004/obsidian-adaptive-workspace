@@ -3,6 +3,7 @@ import type { EnvironmentState } from "../types/environment";
 import type { Rule } from "../types/rule";
 import type { ActionRegistry } from "../actions/action-registry";
 import type { ConditionRegistry } from "../conditions/condition-registry";
+import { describeCondition } from "./rule-description";
 
 /**
  * Pure rule evaluation: EnvironmentState + Rules → DesiredState + events.
@@ -13,6 +14,8 @@ export interface RuleMatchInfo {
   ruleId: string;
   ruleName: string;
   priority: number;
+  /** Whether the rule is enabled — a disabled rule is skipped, not "not matching". */
+  enabled: boolean;
   matched: boolean;
 }
 
@@ -76,6 +79,7 @@ export function evaluateRules(
       ruleId: rule.id,
       ruleName: rule.name,
       priority: rule.priority,
+      enabled: rule.enabled,
       matched: ok,
     });
     if (ok) matched.push({ rule, index });
@@ -156,6 +160,48 @@ export function evaluateRules(
     commandEvents: [...commandEvents.values()],
     warnings,
   };
+}
+
+export interface ConditionTestInfo {
+  description: string;
+  met: boolean;
+  /** What the current environment actually reports for this property. */
+  actual: string;
+}
+
+export interface RuleTestResult {
+  evaluated: boolean;
+  /** Result of the condition logic alone (ignores `enabled`). */
+  conditionsMatched: boolean;
+  conditions: ConditionTestInfo[];
+}
+
+/**
+ * Evaluate a rule draft against the current environment without side effects.
+ * Used by the rule editor's "Test against current environment" preview.
+ */
+export function testRuleAgainstState(
+  rule: Rule,
+  state: EnvironmentState,
+  conditions: ConditionRegistry,
+): RuleTestResult {
+  const results: ConditionTestInfo[] = rule.conditions.map((condition) => {
+    const def = conditions.get(condition.type);
+    const property = def?.properties.find((p) => p.key === condition.property);
+    const met = def ? def.evaluate(state, condition) : false;
+    return {
+      description: describeCondition(condition, conditions),
+      met,
+      actual: property ? property.read(state) : "unknown",
+    };
+  });
+  const conditionsMatched =
+    rule.conditions.length === 0
+      ? true
+      : rule.conditionLogic === "OR"
+        ? results.some((r) => r.met)
+        : results.every((r) => r.met);
+  return { evaluated: true, conditionsMatched, conditions: results };
 }
 
 /**

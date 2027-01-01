@@ -20,6 +20,7 @@ export const displayConditionDef: ConditionDef = {
       operators: ["equals", "notEquals"],
       defaultOperator: "equals",
       defaultValue: "internal",
+      read: (state) => `${state.display.identity}${state.display.identity === "unknown" ? " (unverified)" : ""}`,
     },
     {
       key: "internal",
@@ -28,6 +29,7 @@ export const displayConditionDef: ConditionDef = {
       operators: ["equals", "notEquals"],
       defaultOperator: "equals",
       defaultValue: true,
+      read: (state) => state.display.identity,
     },
     {
       key: "id",
@@ -36,6 +38,7 @@ export const displayConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "equals",
       defaultValue: 0,
+      read: (state) => String(state.display.id),
     },
     {
       key: "width",
@@ -44,6 +47,7 @@ export const displayConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "gte",
       defaultValue: 1920,
+      read: (state) => String(state.display.size.width),
     },
     {
       key: "height",
@@ -52,6 +56,7 @@ export const displayConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "gte",
       defaultValue: 1080,
+      read: (state) => String(state.display.size.height),
     },
     {
       key: "scaleFactor",
@@ -60,6 +65,7 @@ export const displayConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "equals",
       defaultValue: 1,
+      read: (state) => String(state.display.scaleFactor),
     },
   ],
   evaluate(state: EnvironmentState, condition: Condition): boolean {

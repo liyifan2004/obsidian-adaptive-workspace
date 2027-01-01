@@ -3,39 +3,50 @@ import type { Rule } from "../types/rule";
 export type MoveDirection = "up" | "down";
 
 /**
- * Move a rule one step up or down in the priority-ordered list (CHANGELOG_DEV
- * O-08). "Moving" swaps priority values with the neighbor — the list order IS
- * the priority order, so this is what the user means by reordering. When the
- * two priorities are equal the array position is swapped as well: array order
- * breaks priority ties in the merge (docs/adr/0006).
+ * Display / evaluation order of the rule list: priority descending, ties keep
+ * their position in the rules array (stable sort — same tie-break as the
+ * merge step in the rule engine, docs/adr/0006).
+ */
+export function orderedRules(rules: Rule[]): Rule[] {
+  return [...rules].sort((a, b) => b.priority - a.priority);
+}
+
+/**
+ * Move a rule to a new position in the priority-ordered list (declarative
+ * list drag-and-drop / Alt+Arrow). The list order IS the priority order: after
+ * the move, priorities are reassigned from the sorted priority multiset so
+ * display order and priority order stay identical, while ties are broken by
+ * array position (docs/adr/0006).
  *
  * Returns the same array instance when nothing changes, so callers can skip
  * saving.
  */
+export function reorderRules(rules: Rule[], oldIndex: number, newIndex: number): Rule[] {
+  const ordered = orderedRules(rules);
+  if (oldIndex < 0 || oldIndex >= ordered.length) return rules;
+  const target = Math.max(0, Math.min(newIndex, ordered.length - 1));
+  if (target === oldIndex) return rules;
+
+  const priorities = ordered.map((rule) => rule.priority);
+  const moved = ordered.splice(oldIndex, 1)[0];
+  if (!moved) return rules;
+  ordered.splice(target, 0, moved);
+
+  return ordered.map((rule, index) => ({
+    ...rule,
+    priority: priorities[index] ?? rule.priority,
+  }));
+}
+
+/**
+ * Move a rule one step up or down in the priority-ordered list.
+ * Returns the same array instance when nothing changes.
+ */
 export function moveRule(rules: Rule[], ruleId: string, direction: MoveDirection): Rule[] {
-  const ordered = [...rules].sort((a, b) => b.priority - a.priority);
-  const i = ordered.findIndex((r) => r.id === ruleId);
-  const j = direction === "up" ? i - 1 : i + 1;
-  const moved = i >= 0 ? ordered[i] : undefined;
-  const neighbor = j >= 0 ? ordered[j] : undefined;
-  if (!moved || !neighbor) return rules;
-
-  const next = rules.map((r) =>
-    r.id === moved.id
-      ? { ...r, priority: neighbor.priority }
-      : r.id === neighbor.id
-        ? { ...r, priority: moved.priority }
-        : r,
-  );
-
-  // Swap array positions too: it only matters for equal priorities (tie-break),
-  // and keeps the array order consistent with the displayed order otherwise.
-  const mi = next.findIndex((r) => r.id === moved.id);
-  const ni = next.findIndex((r) => r.id === neighbor.id);
-  const movedCopy = next[mi];
-  const neighborCopy = next[ni];
-  if (!movedCopy || !neighborCopy) return next;
-  next[mi] = neighborCopy;
-  next[ni] = movedCopy;
-  return next;
+  const ordered = orderedRules(rules);
+  const index = ordered.findIndex((rule) => rule.id === ruleId);
+  if (index < 0) return rules;
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (target < 0 || target >= ordered.length) return rules;
+  return reorderRules(rules, index, target);
 }

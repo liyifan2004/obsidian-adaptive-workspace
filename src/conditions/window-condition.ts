@@ -21,6 +21,7 @@ export const windowConditionDef: ConditionDef = {
       operators: ["equals", "notEquals"],
       defaultOperator: "equals",
       defaultValue: "maximized",
+      read: (state) => state.window.state,
     },
     {
       key: "maximized",
@@ -29,6 +30,7 @@ export const windowConditionDef: ConditionDef = {
       operators: ["equals", "notEquals"],
       defaultOperator: "equals",
       defaultValue: true,
+      read: (state) => String(state.window.maximized),
     },
     {
       key: "fullscreen",
@@ -37,6 +39,7 @@ export const windowConditionDef: ConditionDef = {
       operators: ["equals", "notEquals"],
       defaultOperator: "equals",
       defaultValue: true,
+      read: (state) => String(state.window.fullscreen),
     },
     {
       key: "width",
@@ -45,6 +48,7 @@ export const windowConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "gte",
       defaultValue: 1800,
+      read: (state) => String(state.window.width),
     },
     {
       key: "height",
@@ -53,6 +57,7 @@ export const windowConditionDef: ConditionDef = {
       operators: [...NUMERIC_OPERATORS],
       defaultOperator: "gte",
       defaultValue: 1000,
+      read: (state) => String(state.window.height),
     },
   ],
   evaluate(state: EnvironmentState, condition: Condition): boolean {
